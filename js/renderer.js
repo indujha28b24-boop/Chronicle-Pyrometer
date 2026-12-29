@@ -77,6 +77,7 @@ export class Renderer {
     this.#drawKilnZones(scene.zones, scene.hoveredZoneIndex, scene.selectedZoneIndex);
     this.#drawRings(scene.rings);
     this.#drawParticles(scene.particles);
+    this.#drawDangerVignette(scene.zones, scene.heat);
     this.#drawGoldenBorders();
 
     ctx.restore();
@@ -311,10 +312,35 @@ export class Renderer {
       ctx.fillText(targetColor.name.toUpperCase(), zone.sealX, zone.sealY + 8);
       ctx.restore();
 
-      // Interactive Filament Control Dial
+      // Interactive Filament Control Dial (with shake on danger/melting)
       ctx.save();
+      const shakeMag = zone.melting ? 3.5 : zone.warning ? 1.5 : 0;
+      const shakeX = shakeMag ? Math.sin(this.time * 48 + zone.index) * shakeMag : 0;
+      const shakeY = shakeMag ? Math.cos(this.time * 52 + zone.index) * shakeMag : 0;
+      ctx.translate(shakeX, shakeY);
+
       const baseRadius = isHovered ? GAME_CONFIG.NODE_RADIUS + 4 : GAME_CONFIG.NODE_RADIUS;
       const radius = baseRadius * (zone.pulseScale || 1);
+
+      // Pulsing danger/melting warning halo
+      if (zone.warning || zone.melting) {
+        const pulse = 0.45 + 0.4 * Math.sin(this.time * (zone.melting ? 16 : 8));
+        ctx.strokeStyle = `rgba(217, 46, 36, ${pulse})`;
+        ctx.lineWidth = zone.melting ? 6 : 3.5;
+        ctx.beginPath();
+        ctx.arc(zone.x, zone.y, radius + 16, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(184, 41, 36, ${Math.min(1, pulse + 0.2)})`;
+        ctx.font = '700 11px "Cinzel", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(
+          zone.melting ? '⚠ MELTING!' : '⚠ DANGER',
+          zone.x,
+          zone.y - radius - 14
+        );
+      }
 
       // Orbiting selection reticle for keyboard/active zone
       if (isSelected) {
@@ -412,10 +438,16 @@ export class Renderer {
     ctx.fillStyle = 'rgba(244, 210, 122, 0.45)';
     ctx.fillRect(bx + barW * minRatio, by, barW * (maxRatio - minRatio), barH);
 
+    // Core melting limit marker (crimson vertical cap)
+    const meltRatio = Math.max(0, Math.min(1, (zone.maxTemp - ZONE_TEMP_MIN) / rangeSpan));
+    const meltX = bx + barW * meltRatio;
+    ctx.fillStyle = '#c82319';
+    ctx.fillRect(meltX - 1.5, by - 4, 3, barH + 8);
+
     // Current temperature marker
     const curRatio = Math.max(0, Math.min(1, (zone.temp - ZONE_TEMP_MIN) / rangeSpan));
     const markerX = bx + barW * curRatio;
-    ctx.fillStyle = zone.inRange ? '#4fb286' : '#d9412f';
+    ctx.fillStyle = zone.melting ? '#ff3b30' : zone.inRange ? '#4fb286' : '#d9412f';
     ctx.fillRect(markerX - 2.5, by - 3, 5, barH + 6);
 
     // Gilded frame
@@ -423,11 +455,11 @@ export class Renderer {
     ctx.lineWidth = 1.25;
     ctx.strokeRect(bx, by, barW, barH);
 
-    // Numeric readout + target range
+    // Numeric readout + target range + core integrity
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.font = '700 12px "Cinzel", Georgia, serif';
-    ctx.fillStyle = zone.inRange ? COLORS.inkDark : COLORS.rubric;
+    ctx.fillStyle = zone.melting ? '#ff3b30' : zone.inRange ? COLORS.inkDark : COLORS.rubric;
     ctx.fillText(
       `${Math.round(zone.temp)}°C`,
       zone.x,
@@ -436,10 +468,42 @@ export class Renderer {
     ctx.font = '600 9px "Cinzel", Georgia, serif';
     ctx.fillStyle = 'rgba(92, 67, 44, 0.85)';
     ctx.fillText(
-      `TARGET ${zone.targetMin}°–${zone.targetMax}°`,
+      `TARGET ${zone.targetMin}°–${zone.targetMax}° • MAX ${zone.maxTemp}°`,
       zone.x,
       by + barH + 20
     );
+    ctx.fillStyle = zone.integrity < 50 ? COLORS.rubric : 'rgba(92, 67, 44, 0.9)';
+    ctx.fillText(
+      `CORE ${Math.round(zone.integrity)}%`,
+      zone.x,
+      by + barH + 32
+    );
+    ctx.restore();
+  }
+
+  #drawDangerVignette(zones, heat) {
+    const anyMelting = zones.some((z) => z.melting);
+    const anyWarning = zones.some((z) => z.warning);
+    const highHeat = heat >= 78;
+    if (!anyMelting && !anyWarning && !highHeat) return;
+
+    const { ctx, worldWidth, worldHeight } = this;
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * (anyMelting ? 12 : 6));
+    const strength = anyMelting ? 0.28 + pulse * 0.16 : 0.12 + pulse * 0.08;
+
+    const grad = ctx.createRadialGradient(
+      worldWidth * 0.5,
+      worldHeight * 0.5,
+      worldHeight * 0.3,
+      worldWidth * 0.5,
+      worldHeight * 0.5,
+      worldWidth * 0.62
+    );
+    grad.addColorStop(0, 'rgba(184, 41, 36, 0)');
+    grad.addColorStop(1, `rgba(184, 41, 36, ${strength})`);
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, worldWidth, worldHeight);
     ctx.restore();
   }
 

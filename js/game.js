@@ -107,6 +107,9 @@ export class GameEngine {
         targetIndex,
         currentIndex,
         temp: pos.initialTemp,
+        integrity: 100,
+        warning: false,
+        melting: false,
         inRange: pos.initialTemp >= pos.targetMin && pos.initialTemp <= pos.targetMax,
         shiftTimer: 5 + idx * 2.5,
         stability: currentIndex === targetIndex ? 1 : 0,
@@ -283,6 +286,22 @@ export class GameEngine {
         Math.min(GAME_CONFIG.ZONE_TEMP_MAX, zone.temp)
       );
       zone.inRange = zone.temp >= zone.targetMin && zone.temp <= zone.targetMax;
+      zone.warning = zone.temp >= zone.maxTemp * GAME_CONFIG.CORE_WARNING_RATIO;
+      zone.melting = zone.temp >= zone.maxTemp;
+
+      if (zone.melting) {
+        zone.integrity = Math.max(0, zone.integrity - GAME_CONFIG.CORE_MELT_RATE * dt);
+        if (Math.random() < dt * 10) {
+          this.#spawnEmberBurst(zone.x, zone.y, 1, '#ff3b30');
+        }
+        if (zone.integrity <= 0) {
+          this.triggerGameOver();
+          return;
+        }
+      } else if (zone.inRange && zone.integrity < 100) {
+        zone.integrity = Math.min(100, zone.integrity + GAME_CONFIG.CORE_RECOVER_RATE * dt);
+      }
+
       if (!zone.inRange) {
         outOfRangeCount += 1;
       }
