@@ -52,7 +52,9 @@ export class Renderer {
     const { ctx } = this;
     const width = this.canvas.width / this.dpr;
     const height = this.canvas.height / this.dpr;
-    this.time += 0.016;
+    const reducedMotion = Boolean(scene.reducedMotion);
+    const highContrast = Boolean(scene.highContrast);
+    this.time += reducedMotion ? 0.005 : 0.016;
 
     // Reset transform and fill desk backdrop
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -74,7 +76,7 @@ export class Renderer {
     if ((scene.level ?? 2) >= 2) {
       this.#drawSplitLanes();
     }
-    this.#drawMarginalia(scene.inkClarity ?? 100, scene.level ?? 2, scene.tutorialProgress ?? 0);
+    this.#drawMarginalia(scene.inkClarity ?? 100, scene.level ?? 2, scene.tutorialProgress ?? 0, highContrast);
     this.#drawAstrolabeAndSymbols(scene.heat);
     this.#drawFilaments(scene.zones);
     this.#drawCentralPyrometer(scene.heat, scene.zones);
@@ -82,7 +84,9 @@ export class Renderer {
       scene.zones,
       scene.hoveredZoneIndex,
       scene.selectedZoneIndex,
-      scene.inkClarity ?? 100
+      scene.inkClarity ?? 100,
+      reducedMotion,
+      highContrast
     );
     this.#drawRings(scene.rings);
     this.#drawWater(scene.waterLevel ?? 0, scene.bubbles ?? []);
@@ -91,7 +95,7 @@ export class Renderer {
       this.#drawInkIndicator(scene.inkClarity ?? 100);
       this.#drawWaterIndicator(scene.waterLevel ?? 0, scene.waterSurgeTimer ?? 10);
     }
-    this.#drawDangerVignette(scene.zones, scene.heat);
+    this.#drawDangerVignette(scene.zones, scene.heat, reducedMotion);
     this.#drawGoldenBorders();
 
     ctx.restore();
@@ -312,10 +316,18 @@ export class Renderer {
     ctx.restore();
   }
 
-  #drawKilnZones(zones, hoveredZoneIndex, selectedZoneIndex, inkClarity = 100) {
+  #drawKilnZones(
+    zones,
+    hoveredZoneIndex,
+    selectedZoneIndex,
+    inkClarity = 100,
+    reducedMotion = false,
+    highContrast = false
+  ) {
     const { ctx } = this;
     const { COLORS } = GAME_CONFIG;
-    const inkAlpha = Math.max(0.14, Math.min(1, inkClarity / 100));
+    const minAlpha = highContrast ? 0.55 : 0.14;
+    const inkAlpha = Math.max(minAlpha, Math.min(1, inkClarity / 100));
 
     for (const zone of zones) {
       const targetColor = FILAMENT_COLORS[zone.targetIndex];
@@ -347,7 +359,7 @@ export class Renderer {
 
       // Interactive Filament Control Dial (with shake on danger/melting)
       ctx.save();
-      const shakeMag = zone.melting ? 3.5 : zone.warning ? 1.5 : 0;
+      const shakeMag = reducedMotion ? 0 : zone.melting ? 3.5 : zone.warning ? 1.5 : 0;
       const shakeX = shakeMag ? Math.sin(this.time * 48 + zone.index) * shakeMag : 0;
       const shakeY = shakeMag ? Math.cos(this.time * 52 + zone.index) * shakeMag : 0;
       ctx.translate(shakeX, shakeY);
@@ -579,10 +591,11 @@ export class Renderer {
     ctx.restore();
   }
 
-  #drawMarginalia(inkClarity, level = 2, tutorialProgress = 0) {
+  #drawMarginalia(inkClarity, level = 2, tutorialProgress = 0, highContrast = false) {
     const { ctx, worldWidth } = this;
     const { COLORS, INK_LOW_THRESHOLD } = GAME_CONFIG;
-    const alpha = Math.max(0.1, Math.min(1, inkClarity / 100));
+    const minAlpha = highContrast ? 0.55 : 0.1;
+    const alpha = Math.max(minAlpha, Math.min(1, inkClarity / 100));
 
     ctx.save();
     ctx.textAlign = 'center';
@@ -707,14 +720,14 @@ export class Renderer {
     ctx.restore();
   }
 
-  #drawDangerVignette(zones, heat) {
+  #drawDangerVignette(zones, heat, reducedMotion = false) {
     const anyMelting = zones.some((z) => z.melting);
     const anyWarning = zones.some((z) => z.warning);
     const highHeat = heat >= 78;
     if (!anyMelting && !anyWarning && !highHeat) return;
 
     const { ctx, worldWidth, worldHeight } = this;
-    const pulse = 0.5 + 0.5 * Math.sin(this.time * (anyMelting ? 12 : 6));
+    const pulse = reducedMotion ? 0.45 : 0.5 + 0.5 * Math.sin(this.time * (anyMelting ? 12 : 6));
     const strength = anyMelting ? 0.28 + pulse * 0.16 : 0.12 + pulse * 0.08;
 
     const grad = ctx.createRadialGradient(

@@ -31,6 +31,17 @@ export class GameEngine {
     this.inkClarity = 100; // percentage 0..100
     this.hoveredZoneIndex = -1;
     this.selectedZoneIndex = 0;
+    this.displaySettings = {
+      reducedMotion: false,
+      highContrast: false,
+    };
+  }
+
+  setDisplaySettings(settings = {}) {
+    this.displaySettings = {
+      ...this.displaySettings,
+      ...settings,
+    };
   }
 
   init() {
@@ -39,21 +50,31 @@ export class GameEngine {
   }
 
   startGame() {
-    this.level = 1;
+    this.startLevel(1);
+  }
+
+  startLevel(levelNum = 1) {
+    const level = Math.max(1, Math.min(4, Math.floor(levelNum)));
+    this.level = level;
     this.tutorialProgress = 0;
     this.victory = false;
-    this.zones = this.#createZonesForLevel(1);
+    this.zones = this.#createZonesForLevel(level);
     this.particles = [];
     this.rings = [];
     this.bubbles = [];
-    this.waterLevel = 0;
+    this.waterLevel = level === 1 ? 0 : level === 2 ? 10 : level === 3 ? 22 : 28;
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
-    this.inkClarity = 100;
+    this.inkClarity = level === 4 ? 92 : 100;
     this.selectedZoneIndex = 0;
     this.stateManager.resetRun();
-    this.stateManager.setHeat(18);
+    this.stateManager.setHeat(level === 1 ? 18 : level === 4 ? 32 : 22);
     this.stateManager.setState(GAME_STATES.PLAYING);
+    this.sound.setMusicPaused(false);
     this.sound.startMusic();
+    if (level >= 2) {
+      this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
+      this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 20 + level * 4, GAME_CONFIG.COLORS.goldBright);
+    }
   }
 
   startLevel2() {
@@ -99,16 +120,27 @@ export class GameEngine {
 
   togglePause() {
     if (this.stateManager.state === GAME_STATES.PLAYING) {
+      this.sound.setMusicPaused(true);
       this.stateManager.setState(GAME_STATES.PAUSED);
     } else if (this.stateManager.state === GAME_STATES.PAUSED) {
+      this.sound.setMusicPaused(false);
       this.stateManager.setState(GAME_STATES.PLAYING);
     }
   }
 
   returnToMenu() {
+    this.sound.stopMusic();
+    this.level = 1;
+    this.tutorialProgress = 0;
+    this.victory = false;
+    this.waterLevel = 0;
+    this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
+    this.inkClarity = 100;
     this.zones = this.#createInitialZones();
     this.particles = [];
     this.rings = [];
+    this.bubbles = [];
+    this.selectedZoneIndex = 0;
     this.stateManager.resetRun();
     this.stateManager.setState(GAME_STATES.MENU);
   }
@@ -238,6 +270,8 @@ export class GameEngine {
       heat: this.stateManager.heat,
       hoveredZoneIndex: this.hoveredZoneIndex,
       selectedZoneIndex: this.selectedZoneIndex,
+      reducedMotion: this.displaySettings.reducedMotion,
+      highContrast: this.displaySettings.highContrast,
     });
 
     this.input.endFrame();
@@ -249,7 +283,9 @@ export class GameEngine {
       this.input.consumeJustPressed('KeyP') ||
       this.input.consumeJustPressed('Escape')
     ) {
-      this.togglePause();
+      if (this.stateManager.state === GAME_STATES.PLAYING || this.stateManager.state === GAME_STATES.PAUSED) {
+        this.togglePause();
+      }
     }
   }
 

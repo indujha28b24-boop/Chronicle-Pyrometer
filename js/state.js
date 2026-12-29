@@ -51,6 +51,12 @@ export class GameStateManager {
     this.#notify();
   }
 
+  resetBestScore() {
+    this.bestScore = 0;
+    this.#saveBestScore(0);
+    this.#notify();
+  }
+
   addScore(points) {
     this.score += points;
     const whole = Math.floor(this.score);
