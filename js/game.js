@@ -63,6 +63,19 @@ export class GameEngine {
     this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 24, GAME_CONFIG.COLORS.goldBright);
   }
 
+  startLevel3() {
+    this.level = 3;
+    this.zones = this.#createZonesForLevel(3);
+    this.bubbles = [];
+    this.waterLevel = 22;
+    this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
+    this.inkClarity = 100;
+    this.selectedZoneIndex = 0;
+    this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.rubric);
+    this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
+    this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 32, GAME_CONFIG.COLORS.goldBright);
+  }
+
   togglePause() {
     if (this.stateManager.state === GAME_STATES.PLAYING) {
       this.stateManager.setState(GAME_STATES.PAUSED);
@@ -154,7 +167,7 @@ export class GameEngine {
         warning: false,
         melting: false,
         inRange: pos.initialTemp >= pos.targetMin && pos.initialTemp <= pos.targetMax,
-        shiftTimer: level === 1 ? 999 : 4.2 + idx * 1.8,
+        shiftTimer: level === 1 ? 999 : level === 3 ? 3.2 + idx * 1.1 : 4.2 + idx * 1.8,
         stability: currentIndex === targetIndex ? 1 : 0,
         rotationAngle: startAngle,
         targetRotationAngle: startAngle,
@@ -361,9 +374,9 @@ export class GameEngine {
           (zone.targetIndex + 1 + Math.floor(Math.random() * (FILAMENT_COLORS.length - 1))) %
           FILAMENT_COLORS.length;
         zone.targetIndex = nextTarget;
-        zone.shiftTimer =
-          GAME_CONFIG.TARGET_SHIFT_MIN +
-          Math.random() * (GAME_CONFIG.TARGET_SHIFT_MAX - GAME_CONFIG.TARGET_SHIFT_MIN);
+        const shiftMin = this.level === 3 ? 3.2 : GAME_CONFIG.TARGET_SHIFT_MIN;
+        const shiftMax = this.level === 3 ? 5.8 : GAME_CONFIG.TARGET_SHIFT_MAX;
+        zone.shiftTimer = shiftMin + Math.random() * (shiftMax - shiftMin);
         this.#spawnRing(zone.sealX, zone.sealY, FILAMENT_COLORS[nextTarget].hex);
         this.#spawnEmberBurst(zone.sealX, zone.sealY, 8, FILAMENT_COLORS[nextTarget].hex);
       }
@@ -384,14 +397,17 @@ export class GameEngine {
       return;
     }
 
+    // Advance Level 2 -> Level 3 at 300 score
+    if (this.level === 2 && this.stateManager.score >= 300) {
+      this.startLevel3();
+    }
+
     // Automatic water surge every 10 seconds
     this.waterSurgeTimer -= dt;
     if (this.waterSurgeTimer <= 0) {
       this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
-      this.waterLevel = Math.min(
-        GAME_CONFIG.WATER_MAX_LEVEL,
-        this.waterLevel + GAME_CONFIG.WATER_SURGE_AMOUNT
-      );
+      const surgeAmt = this.level === 3 ? GAME_CONFIG.WATER_SURGE_AMOUNT + 4 : GAME_CONFIG.WATER_SURGE_AMOUNT;
+      this.waterLevel = Math.min(GAME_CONFIG.WATER_MAX_LEVEL, this.waterLevel + surgeAmt);
       const surgeY =
         GAME_CONFIG.WATER_BOTTOM_Y -
         (this.waterLevel / 100) * (GAME_CONFIG.WATER_BOTTOM_Y - GAME_CONFIG.WATER_TOP_Y);
@@ -481,10 +497,12 @@ export class GameEngine {
       this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, 52, 8, GAME_CONFIG.COLORS.inkDark);
     }
 
-    // Fading manuscript ink over time (faster under high kiln heat)
+    // Fading manuscript ink over time (faster under high kiln heat and in Level 3)
+    const inkMult = this.level === 3 ? 1.45 : 1;
     const inkFade =
-      GAME_CONFIG.INK_FADE_RATE +
-      (this.stateManager.heat >= 65 ? GAME_CONFIG.INK_HEAT_FADE_BONUS : 0);
+      (GAME_CONFIG.INK_FADE_RATE +
+        (this.stateManager.heat >= 65 ? GAME_CONFIG.INK_HEAT_FADE_BONUS : 0)) *
+      inkMult;
     this.inkClarity = Math.max(0, this.inkClarity - inkFade * dt);
 
     // Calming pulse (Space) when all zones are aligned
