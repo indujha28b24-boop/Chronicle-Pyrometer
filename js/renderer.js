@@ -74,7 +74,8 @@ export class Renderer {
     this.#drawAstrolabeAndSymbols(scene.heat);
     this.#drawFilaments(scene.zones);
     this.#drawCentralPyrometer(scene.heat, scene.zones);
-    this.#drawKilnZones(scene.zones, scene.hoveredZoneIndex);
+    this.#drawKilnZones(scene.zones, scene.hoveredZoneIndex, scene.selectedZoneIndex);
+    this.#drawRings(scene.rings);
     this.#drawParticles(scene.particles);
     this.#drawGoldenBorders();
 
@@ -280,7 +281,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  #drawKilnZones(zones, hoveredZoneIndex) {
+  #drawKilnZones(zones, hoveredZoneIndex, selectedZoneIndex) {
     const { ctx } = this;
     const { COLORS } = GAME_CONFIG;
 
@@ -289,6 +290,7 @@ export class Renderer {
       const currentColor = FILAMENT_COLORS[zone.currentIndex];
       const aligned = zone.currentIndex === zone.targetIndex;
       const isHovered = zone.index === hoveredZoneIndex;
+      const isSelected = zone.index === selectedZoneIndex;
 
       // Target Parchment Seal
       ctx.save();
@@ -311,24 +313,56 @@ export class Renderer {
 
       // Interactive Filament Control Dial
       ctx.save();
-      const radius = isHovered ? GAME_CONFIG.NODE_RADIUS + 4 : GAME_CONFIG.NODE_RADIUS;
+      const baseRadius = isHovered ? GAME_CONFIG.NODE_RADIUS + 4 : GAME_CONFIG.NODE_RADIUS;
+      const radius = baseRadius * (zone.pulseScale || 1);
 
-      if (isHovered || aligned) {
+      // Orbiting selection reticle for keyboard/active zone
+      if (isSelected) {
+        ctx.save();
+        ctx.translate(zone.x, zone.y);
+        ctx.rotate(this.time * 0.9);
+        ctx.strokeStyle = COLORS.goldBright;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      if (isHovered || isSelected || aligned) {
         const glow = ctx.createRadialGradient(
           zone.x,
           zone.y,
           radius * 0.4,
           zone.x,
           zone.y,
-          radius * 1.45
+          radius * 1.48
         );
-        glow.addColorStop(0, aligned ? 'rgba(244, 210, 122, 0.45)' : currentColor.glow);
+        glow.addColorStop(0, aligned ? 'rgba(244, 210, 122, 0.5)' : currentColor.glow);
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(zone.x, zone.y, radius * 1.45, 0, Math.PI * 2);
+        ctx.arc(zone.x, zone.y, radius * 1.48, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Rotating color wheel ticks around dial rim
+      ctx.save();
+      ctx.translate(zone.x, zone.y);
+      ctx.rotate(zone.rotationAngle || 0);
+      for (let c = 0; c < FILAMENT_COLORS.length; c++) {
+        const a = (c / FILAMENT_COLORS.length) * Math.PI * 2 - Math.PI * 0.5;
+        ctx.fillStyle = FILAMENT_COLORS[c].hex;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (radius + 2), Math.sin(a) * (radius + 2), 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = COLORS.parchmentLight;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
 
       ctx.fillStyle = currentColor.hex;
       ctx.beginPath();
@@ -350,6 +384,21 @@ export class Renderer {
       ctx.font = '600 10px "Cinzel", Georgia, serif';
       ctx.fillStyle = 'rgba(246, 235, 209, 0.85)';
       ctx.fillText(`[${zone.key}]`, zone.x, zone.y + 20);
+      ctx.restore();
+    }
+  }
+
+  #drawRings(rings) {
+    const { ctx } = this;
+    for (const r of rings) {
+      const alpha = Math.max(0, r.life / r.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 3 * alpha + 1;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
   }

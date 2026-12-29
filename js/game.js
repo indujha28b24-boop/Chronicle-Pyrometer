@@ -5,7 +5,7 @@ import { Renderer } from './renderer.js';
 
 /**
  * Core game engine orchestrating initialization, the requestAnimationFrame
- * loop, kiln-zone filament regulation, rendering, and state transitions.
+ * loop, kiln-zone filament selection/rotation/alignment, and state transitions.
  */
 export class GameEngine {
   constructor(canvas) {
@@ -16,11 +16,12 @@ export class GameEngine {
 
     this.rafId = null;
     this.lastTimestamp = 0;
-    this.wasPointerDown = false;
 
     this.zones = this.#createInitialZones();
     this.particles = [];
+    this.rings = [];
     this.hoveredZoneIndex = -1;
+    this.selectedZoneIndex = 0;
   }
 
   init() {
@@ -31,6 +32,8 @@ export class GameEngine {
   startGame() {
     this.zones = this.#createInitialZones();
     this.particles = [];
+    this.rings = [];
+    this.selectedZoneIndex = 0;
     this.stateManager.resetRun();
     this.stateManager.setHeat(22);
     this.stateManager.setState(GAME_STATES.PLAYING);
@@ -47,6 +50,7 @@ export class GameEngine {
   returnToMenu() {
     this.zones = this.#createInitialZones();
     this.particles = [];
+    this.rings = [];
     this.stateManager.resetRun();
     this.stateManager.setState(GAME_STATES.MENU);
   }
@@ -55,17 +59,29 @@ export class GameEngine {
     this.stateManager.setState(GAME_STATES.GAME_OVER);
   }
 
-  cycleZoneColor(index) {
+  selectZone(index) {
+    const count = this.zones.length;
+    this.selectedZoneIndex = ((index % count) + count) % count;
+  }
+
+  rotateZoneColor(index, direction = 1) {
     const zone = this.zones[index];
     if (!zone) return;
 
-    zone.currentIndex = (zone.currentIndex + 1) % FILAMENT_COLORS.length;
+    const count = FILAMENT_COLORS.length;
+    const step = direction >= 0 ? 1 : -1;
+    zone.currentIndex = (zone.currentIndex + step + count) % count;
+    zone.targetRotationAngle += step * ((Math.PI * 2) / count);
+    zone.pulseScale = 1.18;
+
     const color = FILAMENT_COLORS[zone.currentIndex];
     this.#spawnEmberBurst(zone.x, zone.y, 10, color.hex);
 
     if (zone.currentIndex === zone.targetIndex) {
       this.stateManager.addScore(15);
       this.stateManager.addHeat(-3);
+      this.#spawnRing(zone.sealX, zone.sealY, GAME_CONFIG.COLORS.goldBright);
+      this.#spawnRing(zone.x, zone.y, color.hex);
       this.#spawnEmberBurst(zone.sealX, zone.sealY, 14, GAME_CONFIG.COLORS.goldBright);
     }
   }
@@ -80,9 +96,11 @@ export class GameEngine {
   }
 
   #createInitialZones() {
+    const stepAngle = (Math.PI * 2) / FILAMENT_COLORS.length;
     return GAME_CONFIG.ZONE_POSITIONS.map((pos, idx) => {
       const targetIndex = idx % FILAMENT_COLORS.length;
       const currentIndex = (targetIndex + (idx === 1 ? 0 : 1)) % FILAMENT_COLORS.length;
+      const startAngle = currentIndex * stepAngle;
       return {
         ...pos,
         index: idx,
@@ -90,6 +108,9 @@ export class GameEngine {
         currentIndex,
         shiftTimer: 5 + idx * 2.5,
         stability: currentIndex === targetIndex ? 1 : 0,
+        rotationAngle: startAngle,
+        targetRotationAngle: startAngle,
+        pulseScale: 1,
       };
     });
   }
@@ -105,17 +126,18 @@ export class GameEngine {
     if (this.stateManager.state === GAME_STATES.PLAYING) {
       this.#update(dt);
     } else {
-      this.#updateParticles(dt * 0.5);
+      this.#updateVisuals(dt * 0.6);
     }
 
     this.renderer.render({
       zones: this.zones,
       particles: this.particles,
+      rings: this.rings,
       heat: this.stateManager.heat,
       hoveredZoneIndex: this.hoveredZoneIndex,
+      selectedZoneIndex: this.selectedZoneIndex,
     });
 
-    this.wasPointerDown = this.input.pointer.down;
     this.input.endFrame();
     this.rafId = requestAnimationFrame(this.#loop);
   };
@@ -132,12 +154,15 @@ export class GameEngine {
   #updateHover() {
     if (!this.input.pointer.active) {
       this.hoveredZoneIndex = -1;
+      this.canvas.style.cursor = 'default';
       return;
     }
-    this.hoveredZoneIndex = this.#hitTestZone(
-      this.input.pointer.x,
-      this.input.pointer.y
-    );
+    const hit = this.#hitTestZone(this.input.pointer.x, this.input.pointer.y);
+    this.hoveredZoneIndex = hit;
+    this.canvas.style.cursor = hit !== -1 ? 'pointer' : 'default';
+    if (hit !== -1 && this.stateManager.state === GAME_STATES.PLAYING) {
+      this.selectedZoneIndex = hit;
+    }
   }
 
   #hitTestZone(px, py) {
@@ -145,7 +170,7 @@ export class GameEngine {
       const z = this.zones[i];
       const distNode = Math.hypot(px - z.x, py - z.y);
       const distSeal = Math.hypot(px - z.sealX, py - z.sealY);
-      if (distNode <= GAME_CONFIG.NODE_RADIUS + 8 || distSeal <= GAME_CONFIG.SEAL_RADIUS + 8) {
+      if (distNode <= GAME_CONFIG.NODE_RADIUS + 10 || distSeal <= GAME_CONFIG.SEAL_RADIUS + 10) {
         return i;
       }
     }
@@ -155,18 +180,69 @@ export class GameEngine {
   #update(dt) {
     this.stateManager.addTime(dt);
 
-    // Keyboard alignment controls: 1, 2, 3
-    if (this.input.consumeJustPressed('Digit1')) this.cycleZoneColor(0);
-    if (this.input.consumeJustPressed('Digit2')) this.cycleZoneColor(1);
-    if (this.input.consumeJustPressed('Digit3')) this.cycleZoneColor(2);
+    // Selection controls: Left/Right, A/D, Tab
+    if (
+      this.input.consumeJustPressed('ArrowLeft') ||
+      this.input.consumeJustPressed('KeyA')
+    ) {
+      this.selectZone(this.selectedZoneIndex - 1);
+    }
+    if (
+      this.input.consumeJustPressed('ArrowRight') ||
+      this.input.consumeJustPressed('KeyD') ||
+      this.input.consumeJustPressed('Tab')
+    ) {
+      this.selectZone(this.selectedZoneIndex + 1);
+    }
 
-    // Pointer click/tap alignment controls
-    const pointerJustClicked = this.input.pointer.down && !this.wasPointerDown;
-    if (pointerJustClicked) {
-      const hit = this.#hitTestZone(this.input.pointer.x, this.input.pointer.y);
+    // Direct select & rotate with 1, 2, 3
+    if (this.input.consumeJustPressed('Digit1')) {
+      this.selectZone(0);
+      this.rotateZoneColor(0, 1);
+    }
+    if (this.input.consumeJustPressed('Digit2')) {
+      this.selectZone(1);
+      this.rotateZoneColor(1, 1);
+    }
+    if (this.input.consumeJustPressed('Digit3')) {
+      this.selectZone(2);
+      this.rotateZoneColor(2, 1);
+    }
+
+    // Rotate selected zone clockwise / counter-clockwise
+    if (
+      this.input.consumeJustPressed('ArrowUp') ||
+      this.input.consumeJustPressed('KeyW') ||
+      this.input.consumeJustPressed('KeyE') ||
+      this.input.consumeJustPressed('Enter')
+    ) {
+      this.rotateZoneColor(this.selectedZoneIndex, 1);
+    }
+    if (
+      this.input.consumeJustPressed('ArrowDown') ||
+      this.input.consumeJustPressed('KeyS') ||
+      this.input.consumeJustPressed('KeyQ')
+    ) {
+      this.rotateZoneColor(this.selectedZoneIndex, -1);
+    }
+
+    // Pointer click (left = CW, right = CCW)
+    const click = this.input.consumeClick();
+    if (click) {
+      const hit = this.#hitTestZone(click.x, click.y);
       if (hit !== -1) {
-        this.cycleZoneColor(hit);
+        this.selectZone(hit);
+        this.rotateZoneColor(hit, click.button === 2 ? -1 : 1);
       }
+    }
+
+    // Mouse wheel rotation on hovered or selected zone
+    const wheelDelta = this.input.consumeWheel();
+    if (wheelDelta !== 0) {
+      const targetIndex =
+        this.hoveredZoneIndex !== -1 ? this.hoveredZoneIndex : this.selectedZoneIndex;
+      this.selectZone(targetIndex);
+      this.rotateZoneColor(targetIndex, wheelDelta > 0 ? 1 : -1);
     }
 
     // Update each kiln zone
@@ -187,7 +263,6 @@ export class GameEngine {
         }
       }
 
-      // Periodically shift the zone's target seal color
       zone.shiftTimer -= dt;
       if (zone.shiftTimer <= 0) {
         const nextTarget =
@@ -197,6 +272,7 @@ export class GameEngine {
         zone.shiftTimer =
           GAME_CONFIG.TARGET_SHIFT_MIN +
           Math.random() * (GAME_CONFIG.TARGET_SHIFT_MAX - GAME_CONFIG.TARGET_SHIFT_MIN);
+        this.#spawnRing(zone.sealX, zone.sealY, FILAMENT_COLORS[nextTarget].hex);
         this.#spawnEmberBurst(zone.sealX, zone.sealY, 8, FILAMENT_COLORS[nextTarget].hex);
       }
     }
@@ -214,6 +290,7 @@ export class GameEngine {
       if (alignedCount === this.zones.length) {
         this.stateManager.addHeat(-GAME_CONFIG.PULSE_COOL_AMOUNT);
         this.stateManager.addScore(25);
+        this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
         this.#spawnEmberBurst(
           GAME_CONFIG.CENTER_X,
           GAME_CONFIG.CENTER_Y,
@@ -225,11 +302,55 @@ export class GameEngine {
       }
     }
 
-    this.#updateParticles(dt);
+    this.#updateVisuals(dt);
 
     if (this.stateManager.heat >= GAME_CONFIG.OVERHEAT_THRESHOLD) {
       this.triggerGameOver();
     }
+  }
+
+  #updateVisuals(dt) {
+    // Smoothly ease zone dial rotation and bounce scale
+    const lerp = Math.min(1, dt * 14);
+    for (const zone of this.zones) {
+      zone.rotationAngle += (zone.targetRotationAngle - zone.rotationAngle) * lerp;
+      zone.pulseScale += (1 - zone.pulseScale) * lerp;
+    }
+
+    // Update particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+      }
+    }
+
+    // Update expanding alignment rings
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.radius += r.speed * dt;
+      r.life -= dt;
+      if (r.life <= 0) {
+        this.rings.splice(i, 1);
+      }
+    }
+  }
+
+  #spawnRing(x, y, color) {
+    this.rings.push({
+      x,
+      y,
+      radius: 26,
+      speed: 130,
+      life: 0.45,
+      maxLife: 0.45,
+      color,
+    });
   }
 
   #spawnEmberBurst(x, y, count, color = GAME_CONFIG.COLORS.ember) {
@@ -247,20 +368,6 @@ export class GameEngine {
         maxLife,
         color,
       });
-    }
-  }
-
-  #updateParticles(dt) {
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= 0.96;
-      p.vy *= 0.96;
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.particles.splice(i, 1);
-      }
     }
   }
 }

@@ -1,6 +1,6 @@
 /**
- * Tracks keyboard and pointer input, mapping pointer coordinates
- * into the virtual world coordinate space.
+ * Tracks keyboard, pointer, right-click, and wheel input,
+ * mapping pointer coordinates into the virtual world coordinate space.
  */
 export class InputManager {
   constructor(canvas, renderer) {
@@ -15,6 +15,9 @@ export class InputManager {
       y: 0,
       active: false,
       down: false,
+      button: 0,
+      justClicked: false,
+      wheelDelta: 0,
     };
 
     this.#bindEvents();
@@ -30,26 +33,26 @@ export class InputManager {
     return true;
   }
 
-  endFrame() {
-    this.justPressed.clear();
+  consumeClick() {
+    if (!this.pointer.justClicked) return null;
+    this.pointer.justClicked = false;
+    return {
+      x: this.pointer.x,
+      y: this.pointer.y,
+      button: this.pointer.button,
+    };
   }
 
-  getMovementVector() {
-    let x = 0;
-    let y = 0;
+  consumeWheel() {
+    const delta = this.pointer.wheelDelta;
+    this.pointer.wheelDelta = 0;
+    return delta;
+  }
 
-    if (this.isKeyDown('ArrowLeft') || this.isKeyDown('KeyA')) x -= 1;
-    if (this.isKeyDown('ArrowRight') || this.isKeyDown('KeyD')) x += 1;
-    if (this.isKeyDown('ArrowUp') || this.isKeyDown('KeyW')) y -= 1;
-    if (this.isKeyDown('ArrowDown') || this.isKeyDown('KeyS')) y += 1;
-
-    const length = Math.hypot(x, y);
-    if (length > 0) {
-      x /= length;
-      y /= length;
-    }
-
-    return { x, y };
+  endFrame() {
+    this.justPressed.clear();
+    this.pointer.justClicked = false;
+    this.pointer.wheelDelta = 0;
   }
 
   destroy() {
@@ -59,6 +62,8 @@ export class InputManager {
     this.canvas.removeEventListener('pointerdown', this.#onPointerDown);
     window.removeEventListener('pointerup', this.#onPointerUp);
     this.canvas.removeEventListener('pointerleave', this.#onPointerLeave);
+    this.canvas.removeEventListener('wheel', this.#onWheel);
+    this.canvas.removeEventListener('contextmenu', this.#onContextMenu);
   }
 
   #bindEvents() {
@@ -68,13 +73,20 @@ export class InputManager {
     this.canvas.addEventListener('pointerdown', this.#onPointerDown);
     window.addEventListener('pointerup', this.#onPointerUp);
     this.canvas.addEventListener('pointerleave', this.#onPointerLeave);
+    this.canvas.addEventListener('wheel', this.#onWheel, { passive: false });
+    this.canvas.addEventListener('contextmenu', this.#onContextMenu);
   }
 
   #onKeyDown = (event) => {
     if (
-      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(
-        event.code
-      )
+      [
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'Space',
+        'Tab',
+      ].includes(event.code)
     ) {
       event.preventDefault();
     }
@@ -104,6 +116,8 @@ export class InputManager {
     this.#updatePointer(event);
     this.pointer.active = true;
     this.pointer.down = true;
+    this.pointer.button = event.button;
+    this.pointer.justClicked = true;
   };
 
   #onPointerUp = () => {
@@ -112,5 +126,15 @@ export class InputManager {
 
   #onPointerLeave = () => {
     this.pointer.active = false;
+  };
+
+  #onWheel = (event) => {
+    event.preventDefault();
+    this.#updatePointer(event);
+    this.pointer.wheelDelta += Math.sign(event.deltaY);
+  };
+
+  #onContextMenu = (event) => {
+    event.preventDefault();
   };
 }
