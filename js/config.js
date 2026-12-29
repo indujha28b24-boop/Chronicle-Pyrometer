@@ -22,17 +22,24 @@ export const GAME_CONFIG = {
   // Storage
   HIGH_SCORE_KEY: 'chronicle_pyrometer_high_score',
 
-  // Palette
+  // Illuminated Manuscript Palette
   COLORS: {
-    bgTop: '#10141f',
-    bgBottom: '#080a10',
-    gridLine: 'rgba(255, 255, 255, 0.045)',
-    border: 'rgba(255, 122, 51, 0.22)',
-    playerCore: '#ff8a42',
-    playerGlow: 'rgba(255, 122, 51, 0.35)',
-    playerOutline: '#ffd5b8',
-    ember: '#ffb347',
-    textMuted: 'rgba(243, 245, 249, 0.45)',
+    deskBg: '#19120c',
+    parchmentLight: '#f6ebd1',
+    parchmentMid: '#ebd9b4',
+    parchmentEdge: '#cbb07c',
+    inkFaint: 'rgba(92, 67, 44, 0.14)',
+    inkMedium: 'rgba(72, 48, 26, 0.38)',
+    inkDark: '#2b1d12',
+    rubric: '#8f2419',
+    lapis: '#1f3c6b',
+    goldBright: '#f4d27a',
+    goldMid: '#c89b3c',
+    goldDeep: '#8c641f',
+    playerCore: '#a82e21',
+    playerGlow: 'rgba(224, 141, 46, 0.42)',
+    playerOutline: '#f4d27a',
+    ember: '#d98a2b',
   },
 };
 
