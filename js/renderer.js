@@ -612,9 +612,11 @@ export class Renderer {
     ctx.fillStyle = COLORS.rubric;
     ctx.font = '700 11px "Cinzel", Georgia, serif';
     ctx.fillText(
-      level === 3
-        ? 'LEVEL III  •  MASTER TRIAL  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK'
-        : 'LEVEL II  •  SPLIT LANES  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK',
+      level === 4
+        ? 'FINAL CHAMBER  •  GRAND PYROMETER  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK'
+        : level === 3
+          ? 'LEVEL III  •  MASTER TRIAL  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK'
+          : 'LEVEL II  •  SPLIT LANES  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK',
       worldWidth * 0.5,
       50
     );
