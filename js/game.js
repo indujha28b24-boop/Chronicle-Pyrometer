@@ -20,6 +20,8 @@ export class GameEngine {
     this.zones = this.#createInitialZones();
     this.particles = [];
     this.rings = [];
+    this.bubbles = [];
+    this.waterLevel = 10; // percentage 0..100
     this.hoveredZoneIndex = -1;
     this.selectedZoneIndex = 0;
   }
@@ -33,6 +35,8 @@ export class GameEngine {
     this.zones = this.#createInitialZones();
     this.particles = [];
     this.rings = [];
+    this.bubbles = [];
+    this.waterLevel = 10;
     this.selectedZoneIndex = 0;
     this.stateManager.resetRun();
     this.stateManager.setHeat(22);
@@ -138,6 +142,8 @@ export class GameEngine {
       zones: this.zones,
       particles: this.particles,
       rings: this.rings,
+      bubbles: this.bubbles,
+      waterLevel: this.waterLevel,
       heat: this.stateManager.heat,
       hoveredZoneIndex: this.hoveredZoneIndex,
       selectedZoneIndex: this.selectedZoneIndex,
@@ -317,6 +323,61 @@ export class GameEngine {
           Math.random() * (GAME_CONFIG.TARGET_SHIFT_MAX - GAME_CONFIG.TARGET_SHIFT_MIN);
         this.#spawnRing(zone.sealX, zone.sealY, FILAMENT_COLORS[nextTarget].hex);
         this.#spawnEmberBurst(zone.sealX, zone.sealY, 8, FILAMENT_COLORS[nextTarget].hex);
+      }
+    }
+
+    // Rising water dynamics
+    if (alignedCount === this.zones.length) {
+      this.waterLevel = Math.max(
+        GAME_CONFIG.WATER_MIN_LEVEL,
+        this.waterLevel - GAME_CONFIG.WATER_ALIGNED_DRAIN_RATE * dt
+      );
+    } else {
+      this.waterLevel = Math.min(
+        GAME_CONFIG.WATER_MAX_LEVEL,
+        this.waterLevel + GAME_CONFIG.WATER_BASE_RISE_RATE * dt
+      );
+    }
+
+    const waterY =
+      GAME_CONFIG.WATER_BOTTOM_Y -
+      (this.waterLevel / 100) * (GAME_CONFIG.WATER_BOTTOM_Y - GAME_CONFIG.WATER_TOP_Y);
+
+    for (const zone of this.zones) {
+      zone.submerged = zone.y + GAME_CONFIG.NODE_RADIUS * 0.25 >= waterY;
+      if (zone.submerged && Math.random() < dt * 5) {
+        this.particles.push({
+          x: zone.x + (Math.random() - 0.5) * 44,
+          y: waterY + 2,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -28 - Math.random() * 28,
+          radius: 4 + Math.random() * 5,
+          life: 0.7 + Math.random() * 0.5,
+          maxLife: 1.2,
+          color: 'rgba(246, 244, 235, 0.75)',
+        });
+      }
+    }
+
+    // Spawn ambient bubbles inside water volume
+    if (this.waterLevel > 6 && Math.random() < dt * 8) {
+      this.bubbles.push({
+        x: 34 + Math.random() * (GAME_CONFIG.WORLD_WIDTH - 68),
+        y: GAME_CONFIG.WATER_BOTTOM_Y + 4,
+        vy: 26 + Math.random() * 34,
+        radius: 2 + Math.random() * 3.5,
+        wobble: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // Update bubbles
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const b = this.bubbles[i];
+      b.y -= b.vy * dt;
+      b.wobble += dt * 4;
+      b.x += Math.sin(b.wobble) * 12 * dt;
+      if (b.y <= waterY + 4) {
+        this.bubbles.splice(i, 1);
       }
     }
 

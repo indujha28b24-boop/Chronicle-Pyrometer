@@ -76,7 +76,9 @@ export class Renderer {
     this.#drawCentralPyrometer(scene.heat, scene.zones);
     this.#drawKilnZones(scene.zones, scene.hoveredZoneIndex, scene.selectedZoneIndex);
     this.#drawRings(scene.rings);
+    this.#drawWater(scene.waterLevel ?? 0, scene.bubbles ?? []);
     this.#drawParticles(scene.particles);
+    this.#drawWaterIndicator(scene.waterLevel ?? 0);
     this.#drawDangerVignette(scene.zones, scene.heat);
     this.#drawGoldenBorders();
 
@@ -478,6 +480,102 @@ export class Renderer {
       zone.x,
       by + barH + 32
     );
+    ctx.restore();
+  }
+
+  #drawWater(waterLevel, bubbles) {
+    if (waterLevel <= 0.5) return;
+
+    const { ctx, worldWidth, worldHeight } = this;
+    const { WATER_TOP_Y, WATER_BOTTOM_Y } = GAME_CONFIG;
+    const waterY = WATER_BOTTOM_Y - (waterLevel / 100) * (WATER_BOTTOM_Y - WATER_TOP_Y);
+
+    ctx.save();
+    // Back translucent wave layer
+    ctx.beginPath();
+    ctx.moveTo(0, worldHeight);
+    for (let x = 0; x <= worldWidth; x += 24) {
+      const y = waterY - 4 + Math.sin(x * 0.016 + this.time * 2.1) * 5;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(worldWidth, worldHeight);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(26, 74, 118, 0.28)';
+    ctx.fill();
+
+    // Front deep lapis water volume
+    ctx.beginPath();
+    ctx.moveTo(0, worldHeight);
+    for (let x = 0; x <= worldWidth; x += 20) {
+      const y = waterY + Math.sin(x * 0.02 + this.time * 3.0) * 6;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(worldWidth, worldHeight);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, waterY, 0, worldHeight);
+    grad.addColorStop(0, 'rgba(42, 118, 168, 0.42)');
+    grad.addColorStop(0.55, 'rgba(22, 62, 108, 0.56)');
+    grad.addColorStop(1, 'rgba(12, 34, 62, 0.72)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Shimmering foam crest
+    ctx.beginPath();
+    for (let x = 0; x <= worldWidth; x += 20) {
+      const y = waterY + Math.sin(x * 0.02 + this.time * 3.0) * 6;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(218, 240, 255, 0.65)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Rising bubbles
+    ctx.strokeStyle = 'rgba(225, 245, 255, 0.65)';
+    ctx.fillStyle = 'rgba(225, 245, 255, 0.22)';
+    ctx.lineWidth = 1;
+    for (const b of bubbles) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  #drawWaterIndicator(waterLevel) {
+    const { ctx, worldWidth } = this;
+    const { COLORS } = GAME_CONFIG;
+    const x = worldWidth - 56;
+    const y = 175;
+    const w = 14;
+    const h = 190;
+    const fillH = Math.max(0, Math.min(1, waterLevel / 100)) * h;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(38, 26, 16, 0.85)';
+    ctx.fillRect(x, y, w, h);
+
+    const grad = ctx.createLinearGradient(x, y + h - fillH, x, y + h);
+    grad.addColorStop(0, '#5fb2e0');
+    grad.addColorStop(1, '#1b4f85');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y + h - fillH, w, fillH);
+
+    ctx.strokeStyle = COLORS.goldMid;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+
+    // Label
+    ctx.fillStyle = COLORS.inkDark;
+    ctx.font = '700 9px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('WATER', x + w * 0.5, y - 5);
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = waterLevel >= 70 ? COLORS.rubric : COLORS.lapis;
+    ctx.fillText(`${Math.round(waterLevel)}%`, x + w * 0.5, y + h + 5);
     ctx.restore();
   }
 

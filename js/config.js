@@ -40,6 +40,14 @@ export const GAME_CONFIG = {
   CORE_MELT_RATE: 22,        // Integrity % lost per second when temp >= maxTemp
   CORE_RECOVER_RATE: 4,      // Integrity % recovered per second when safely in range
   CORE_WARNING_RATIO: 0.85,  // Fraction of maxTemp where danger warnings begin
+
+  // Rising water settings (0 = empty at bottom, 100 = flooded up to upper seals)
+  WATER_MIN_LEVEL: 0,
+  WATER_MAX_LEVEL: 100,
+  WATER_BASE_RISE_RATE: 1.8,     // % per second
+  WATER_ALIGNED_DRAIN_RATE: 2.6, // % drained per second when all zones are aligned
+  WATER_TOP_Y: 195,              // Highest water Y coordinate in virtual world
+  WATER_BOTTOM_Y: 516,           // Empty water Y coordinate near bottom border
   SEAL_RADIUS: 34,
   NODE_RADIUS: 42,
   CENTER_X: 480,
