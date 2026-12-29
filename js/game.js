@@ -106,6 +106,8 @@ export class GameEngine {
         index: idx,
         targetIndex,
         currentIndex,
+        temp: pos.initialTemp,
+        inRange: pos.initialTemp >= pos.targetMin && pos.initialTemp <= pos.targetMax,
         shiftTimer: 5 + idx * 2.5,
         stability: currentIndex === targetIndex ? 1 : 0,
         rotationAngle: startAngle,
@@ -245,22 +247,44 @@ export class GameEngine {
       this.rotateZoneColor(targetIndex, wheelDelta > 0 ? 1 : -1);
     }
 
-    // Update each kiln zone
+    // Update each kiln zone's dynamic temperature
     let alignedCount = 0;
     let mismatchedCount = 0;
+    let outOfRangeCount = 0;
 
     for (const zone of this.zones) {
       const aligned = zone.currentIndex === zone.targetIndex;
+      const midpoint = (zone.targetMin + zone.targetMax) * 0.5;
+
       if (aligned) {
         alignedCount += 1;
         zone.stability = Math.min(1, zone.stability + dt * 2.5);
+
+        // Smoothly pull zone temperature back to its target midpoint
+        const diff = midpoint - zone.temp;
+        const step = Math.sign(diff) * Math.min(Math.abs(diff), GAME_CONFIG.ZONE_REGULATE_RATE * dt);
+        zone.temp += step;
+
         this.stateManager.addScore(GAME_CONFIG.SCORE_PER_ALIGNED_ZONE * dt);
       } else {
         mismatchedCount += 1;
         zone.stability = Math.max(0, zone.stability - dt * 2.0);
+
+        // Drift temperature upward while filament is mismatched
+        zone.temp += GAME_CONFIG.ZONE_DRIFT_RATE * dt;
+
         if (Math.random() < dt * 4) {
           this.#spawnEmberBurst(zone.x, zone.y, 1, FILAMENT_COLORS[zone.currentIndex].hex);
         }
+      }
+
+      zone.temp = Math.max(
+        GAME_CONFIG.ZONE_TEMP_MIN,
+        Math.min(GAME_CONFIG.ZONE_TEMP_MAX, zone.temp)
+      );
+      zone.inRange = zone.temp >= zone.targetMin && zone.temp <= zone.targetMax;
+      if (!zone.inRange) {
+        outOfRangeCount += 1;
       }
 
       zone.shiftTimer -= dt;
@@ -277,9 +301,12 @@ export class GameEngine {
       }
     }
 
-    // Regulate kiln heat based on alignment
-    if (mismatchedCount > 0) {
-      this.stateManager.addHeat(mismatchedCount * GAME_CONFIG.HEAT_RISE_PER_MISMATCH * dt);
+    // Regulate central kiln heat based on alignment and out-of-range zones
+    if (mismatchedCount > 0 || outOfRangeCount > 0) {
+      const heatGain =
+        mismatchedCount * GAME_CONFIG.HEAT_RISE_PER_MISMATCH +
+        outOfRangeCount * 2.2;
+      this.stateManager.addHeat(heatGain * dt);
     } else {
       this.stateManager.addHeat(-GAME_CONFIG.HEAT_COOL_WHEN_ALIGNED * dt);
       this.stateManager.addScore(GAME_CONFIG.SCORE_ALL_ALIGNED_BONUS * dt);

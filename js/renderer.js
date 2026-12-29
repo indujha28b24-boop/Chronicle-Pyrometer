@@ -385,7 +385,62 @@ export class Renderer {
       ctx.fillStyle = 'rgba(246, 235, 209, 0.85)';
       ctx.fillText(`[${zone.key}]`, zone.x, zone.y + 20);
       ctx.restore();
+
+      // Individual zone temperature bar & target range badge
+      this.#drawZoneTemperature(zone);
     }
+  }
+
+  #drawZoneTemperature(zone) {
+    const { ctx } = this;
+    const { COLORS, ZONE_TEMP_MIN, ZONE_TEMP_MAX } = GAME_CONFIG;
+    const rangeSpan = ZONE_TEMP_MAX - ZONE_TEMP_MIN;
+
+    const barW = 104;
+    const barH = 10;
+    const bx = zone.x - barW * 0.5;
+    const by = zone.y + GAME_CONFIG.NODE_RADIUS + 20;
+
+    ctx.save();
+    // Track background
+    ctx.fillStyle = 'rgba(58, 39, 23, 0.88)';
+    ctx.fillRect(bx, by, barW, barH);
+
+    // Target safe range band in gold
+    const minRatio = Math.max(0, Math.min(1, (zone.targetMin - ZONE_TEMP_MIN) / rangeSpan));
+    const maxRatio = Math.max(0, Math.min(1, (zone.targetMax - ZONE_TEMP_MIN) / rangeSpan));
+    ctx.fillStyle = 'rgba(244, 210, 122, 0.45)';
+    ctx.fillRect(bx + barW * minRatio, by, barW * (maxRatio - minRatio), barH);
+
+    // Current temperature marker
+    const curRatio = Math.max(0, Math.min(1, (zone.temp - ZONE_TEMP_MIN) / rangeSpan));
+    const markerX = bx + barW * curRatio;
+    ctx.fillStyle = zone.inRange ? '#4fb286' : '#d9412f';
+    ctx.fillRect(markerX - 2.5, by - 3, 5, barH + 6);
+
+    // Gilded frame
+    ctx.strokeStyle = COLORS.goldMid;
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(bx, by, barW, barH);
+
+    // Numeric readout + target range
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 12px "Cinzel", Georgia, serif';
+    ctx.fillStyle = zone.inRange ? COLORS.inkDark : COLORS.rubric;
+    ctx.fillText(
+      `${Math.round(zone.temp)}°C`,
+      zone.x,
+      by + barH + 5
+    );
+    ctx.font = '600 9px "Cinzel", Georgia, serif';
+    ctx.fillStyle = 'rgba(92, 67, 44, 0.85)';
+    ctx.fillText(
+      `TARGET ${zone.targetMin}°–${zone.targetMax}°`,
+      zone.x,
+      by + barH + 20
+    );
+    ctx.restore();
   }
 
   #drawRings(rings) {

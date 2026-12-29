@@ -27,12 +27,16 @@ export const GAME_CONFIG = {
   TARGET_SHIFT_MIN: 6.5,
   TARGET_SHIFT_MAX: 11.5,
 
-  // Layout of the 3 kiln zones in virtual space
+  // Layout of the 3 kiln zones in virtual space with individual target ranges (°C)
   ZONE_POSITIONS: [
-    { label: 'Zone I', key: '1', x: 210, y: 270, sealX: 210, sealY: 132 },
-    { label: 'Zone II', key: '2', x: 480, y: 405, sealX: 480, sealY: 110 },
-    { label: 'Zone III', key: '3', x: 750, y: 270, sealX: 750, sealY: 132 },
+    { label: 'Zone I', key: '1', x: 210, y: 270, sealX: 210, sealY: 132, targetMin: 420, targetMax: 520, initialTemp: 470 },
+    { label: 'Zone II', key: '2', x: 480, y: 405, sealX: 480, sealY: 110, targetMin: 560, targetMax: 660, initialTemp: 610 },
+    { label: 'Zone III', key: '3', x: 750, y: 270, sealX: 750, sealY: 132, targetMin: 340, targetMax: 440, initialTemp: 390 },
   ],
+  ZONE_TEMP_MIN: 200,
+  ZONE_TEMP_MAX: 900,
+  ZONE_DRIFT_RATE: 32,       // °C/sec when mismatched
+  ZONE_REGULATE_RATE: 58,    // °C/sec pull toward target midpoint when matched
   SEAL_RADIUS: 34,
   NODE_RADIUS: 42,
   CENTER_X: 480,
