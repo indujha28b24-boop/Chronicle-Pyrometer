@@ -2,6 +2,7 @@ import { FILAMENT_COLORS, GAME_CONFIG, GAME_STATES } from './config.js';
 import { GameStateManager } from './state.js';
 import { InputManager } from './input.js';
 import { Renderer } from './renderer.js';
+import { SoundEngine } from './audio.js';
 
 /**
  * Core game engine orchestrating initialization, the requestAnimationFrame
@@ -13,6 +14,7 @@ export class GameEngine {
     this.stateManager = new GameStateManager();
     this.renderer = new Renderer(canvas);
     this.input = new InputManager(canvas, this.renderer);
+    this.sound = new SoundEngine();
 
     this.rafId = null;
     this.lastTimestamp = 0;
@@ -49,10 +51,12 @@ export class GameEngine {
     this.stateManager.resetRun();
     this.stateManager.setHeat(18);
     this.stateManager.setState(GAME_STATES.PLAYING);
+    this.sound.startMusic();
   }
 
   startLevel2() {
     this.level = 2;
+    this.sound.playLevelUp();
     this.zones = this.#createZonesForLevel(2);
     this.bubbles = [];
     this.waterLevel = 10;
@@ -65,6 +69,7 @@ export class GameEngine {
 
   startLevel3() {
     this.level = 3;
+    this.sound.playLevelUp();
     this.zones = this.#createZonesForLevel(3);
     this.bubbles = [];
     this.waterLevel = 22;
@@ -78,6 +83,7 @@ export class GameEngine {
 
   startLevel4() {
     this.level = 4;
+    this.sound.playLevelUp();
     this.zones = this.#createZonesForLevel(4);
     this.bubbles = [];
     this.waterLevel = 28;
@@ -106,6 +112,8 @@ export class GameEngine {
   }
 
   triggerGameOver() {
+    this.sound.stopMusic();
+    this.sound.playGameOver();
     this.stateManager.setState(GAME_STATES.GAME_OVER);
   }
 
@@ -120,6 +128,7 @@ export class GameEngine {
 
     // Submerged controls are locked and unavailable until water drains
     if (zone.submerged) {
+      this.sound.playLocked();
       this.#spawnRing(zone.x, zone.y, 'rgba(130, 196, 235, 0.8)');
       this.#spawnEmberBurst(zone.x, zone.y, 5, 'rgba(200, 232, 250, 0.85)');
       return;
@@ -135,11 +144,14 @@ export class GameEngine {
     this.#spawnEmberBurst(zone.x, zone.y, 10, color.hex);
 
     if (zone.currentIndex === zone.targetIndex) {
+      this.sound.playAlign();
       this.stateManager.addScore(15);
       this.stateManager.addHeat(-3);
       this.#spawnRing(zone.sealX, zone.sealY, GAME_CONFIG.COLORS.goldBright);
       this.#spawnRing(zone.x, zone.y, color.hex);
       this.#spawnEmberBurst(zone.sealX, zone.sealY, 14, GAME_CONFIG.COLORS.goldBright);
+    } else {
+      this.sound.playRotate();
     }
   }
 
@@ -421,6 +433,7 @@ export class GameEngine {
     // Automatic water surge every 10 seconds
     this.waterSurgeTimer -= dt;
     if (this.waterSurgeTimer <= 0) {
+      this.sound.playSurge();
       this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
       const surgeAmt =
         this.level === 4
@@ -512,6 +525,7 @@ export class GameEngine {
 
     // Re-ink manuscript (R) to restore fading instructions & marginalia
     if (this.input.consumeJustPressed('KeyR')) {
+      this.sound.playReInk();
       this.inkClarity = Math.min(100, this.inkClarity + GAME_CONFIG.INK_RESTORE_AMOUNT);
       this.stateManager.addScore(5);
       this.#spawnRing(GAME_CONFIG.CENTER_X, 52, GAME_CONFIG.COLORS.goldBright);
