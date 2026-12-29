@@ -9,6 +9,7 @@ export class InputManager {
 
     this.keys = new Set();
     this.justPressed = new Set();
+    this.gameplayActive = false;
 
     this.pointer = {
       x: 0,
@@ -21,6 +22,16 @@ export class InputManager {
     };
 
     this.#bindEvents();
+  }
+
+  setGameplayActive(active) {
+    const next = Boolean(active);
+    if (this.gameplayActive === next) return;
+    this.gameplayActive = next;
+    if (!next) {
+      this.pointer.justClicked = false;
+      this.pointer.wheelDelta = 0;
+    }
   }
 
   isKeyDown(code) {
@@ -78,7 +89,14 @@ export class InputManager {
   }
 
   #onKeyDown = (event) => {
+    // Allow normal browser/form keyboard navigation when not actively playing
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      return;
+    }
+
     if (
+      this.gameplayActive &&
       [
         'ArrowUp',
         'ArrowDown',
@@ -129,6 +147,7 @@ export class InputManager {
   };
 
   #onWheel = (event) => {
+    if (!this.gameplayActive) return;
     event.preventDefault();
     this.#updatePointer(event);
     this.pointer.wheelDelta += Math.sign(event.deltaY);

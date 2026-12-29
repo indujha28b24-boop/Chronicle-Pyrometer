@@ -22,6 +22,10 @@ export class Renderer {
 
     this.resize();
     window.addEventListener('resize', this.#onResize);
+    if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
+      this.resizeObserver = new ResizeObserver(this.#onResize);
+      this.resizeObserver.observe(this.canvas.parentElement);
+    }
   }
 
   resize() {
@@ -103,6 +107,10 @@ export class Renderer {
 
   destroy() {
     window.removeEventListener('resize', this.#onResize);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
   }
 
   #onResize = () => {

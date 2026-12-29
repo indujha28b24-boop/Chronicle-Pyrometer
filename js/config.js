@@ -30,7 +30,7 @@ export const GAME_CONFIG = {
   // Layout of the 3 kiln zones in virtual space with individual target ranges (°C) and core max limits
   ZONE_POSITIONS: [
     { label: 'Zone I', key: '1', x: 210, y: 270, sealX: 210, sealY: 132, targetMin: 420, targetMax: 520, initialTemp: 470, maxTemp: 720 },
-    { label: 'Zone II', key: '2', x: 480, y: 405, sealX: 480, sealY: 110, targetMin: 560, targetMax: 660, initialTemp: 610, maxTemp: 820 },
+    { label: 'Zone II', key: '2', x: 480, y: 378, sealX: 480, sealY: 120, targetMin: 560, targetMax: 660, initialTemp: 610, maxTemp: 820 },
     { label: 'Zone III', key: '3', x: 750, y: 270, sealX: 750, sealY: 132, targetMin: 340, targetMax: 440, initialTemp: 390, maxTemp: 640 },
   ],
   ZONE_TEMP_MIN: 200,
@@ -44,11 +44,14 @@ export const GAME_CONFIG = {
   // Rising water settings (0 = empty at bottom, 100 = flooded up to upper seals)
   WATER_MIN_LEVEL: 0,
   WATER_MAX_LEVEL: 100,
-  WATER_BASE_RISE_RATE: 1.8,     // % per second
-  WATER_ALIGNED_DRAIN_RATE: 2.6, // % drained per second when all zones are aligned
+  WATER_BASE_RISE_RATE: 1.4,     // % per second when not stabilized
+  WATER_ALIGNED_DRAIN_RATE: 3.0, // % drained per second when all zones are aligned
+  WATER_PARTIAL_DRAIN_RATE: 1.8, // % drained per second when all accessible zones are aligned
+  WATER_MATCH_RELIEF: 4,         // % boiled off on each fresh filament match
   WATER_SURGE_INTERVAL: 10,      // Automatic surge every 10 seconds
   WATER_SURGE_AMOUNT: 18,        // % added per automatic surge in Level 2
-  WATER_TOP_Y: 195,              // Highest water Y coordinate in virtual world
+  WATER_VENT_AMOUNT: 15,         // % drained by emergency steam vent when dials are submerged
+  WATER_TOP_Y: 220,              // Highest water Y coordinate in virtual world
   WATER_BOTTOM_Y: 516,           // Empty water Y coordinate near bottom border
 
   // Fading manuscript ink settings (0 = faded, 100 = crisp)
@@ -59,7 +62,7 @@ export const GAME_CONFIG = {
   SEAL_RADIUS: 34,
   NODE_RADIUS: 42,
   CENTER_X: 480,
-  CENTER_Y: 268,
+  CENTER_Y: 256,
 
   // Storage
   HIGH_SCORE_KEY: 'chronicle_pyrometer_high_score',

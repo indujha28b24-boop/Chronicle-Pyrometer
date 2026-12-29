@@ -224,7 +224,9 @@ function bootstrap() {
       finalScore.textContent = String(snap.score);
       finalBest.textContent = String(snap.bestScore);
       finalTime.textContent = formatTime(snap.elapsedTime);
-      finalRank.textContent = `Chamber ${LEVEL_LABELS[levelNum] ?? levelNum} • ${getPerformanceRank(levelNum, snap.score)}`;
+      finalRank.textContent = engine.gameOverReason
+        ? `${engine.gameOverReason} • Chamber ${LEVEL_LABELS[levelNum] ?? levelNum} (${getPerformanceRank(levelNum, snap.score)})`
+        : `Chamber ${LEVEL_LABELS[levelNum] ?? levelNum} • ${getPerformanceRank(levelNum, snap.score)}`;
     }
   });
 

@@ -26,6 +26,7 @@ export class GameEngine {
     this.level = 1; // Level 1 = beginner tutorial (single kiln), Level 2-4 = escalating chambers
     this.tutorialProgress = 0; // 0..100%
     this.victory = false;
+    this.gameOverReason = '';
     this.waterLevel = 0; // percentage 0..100
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 100; // percentage 0..100
@@ -58,6 +59,7 @@ export class GameEngine {
     this.level = level;
     this.tutorialProgress = 0;
     this.victory = false;
+    this.gameOverReason = '';
     this.zones = this.#createZonesForLevel(level);
     this.particles = [];
     this.rings = [];
@@ -133,6 +135,7 @@ export class GameEngine {
     this.level = 1;
     this.tutorialProgress = 0;
     this.victory = false;
+    this.gameOverReason = '';
     this.waterLevel = 0;
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 100;
@@ -145,8 +148,9 @@ export class GameEngine {
     this.stateManager.setState(GAME_STATES.MENU);
   }
 
-  triggerGameOver() {
+  triggerGameOver(reason = 'Central pyrometer overheated.') {
     this.victory = false;
+    this.gameOverReason = reason;
     this.sound.stopMusic();
     this.sound.playGameOver();
     this.stateManager.setState(GAME_STATES.GAME_OVER);
@@ -154,6 +158,7 @@ export class GameEngine {
 
   triggerVictory() {
     this.victory = true;
+    this.gameOverReason = 'All four chambers regulated and sealed.';
     this.sound.stopMusic();
     this.sound.playLevelUp();
     this.stateManager.setState(GAME_STATES.GAME_OVER);
@@ -161,6 +166,7 @@ export class GameEngine {
 
   selectZone(index) {
     const count = this.zones.length;
+    if (count === 0) return;
     this.selectedZoneIndex = ((index % count) + count) % count;
   }
 
@@ -179,7 +185,7 @@ export class GameEngine {
     const count = FILAMENT_COLORS.length;
     const step = direction >= 0 ? 1 : -1;
     zone.currentIndex = (zone.currentIndex + step + count) % count;
-    zone.targetRotationAngle += step * ((Math.PI * 2) / count);
+    zone.targetRotationAngle -= step * ((Math.PI * 2) / count);
     zone.pulseScale = 1.18;
 
     const color = FILAMENT_COLORS[zone.currentIndex];
@@ -187,8 +193,18 @@ export class GameEngine {
 
     if (zone.currentIndex === zone.targetIndex) {
       this.sound.playAlign();
-      this.stateManager.addScore(15);
-      this.stateManager.addHeat(-3);
+      // Award instant match bonus once per target shift to prevent key-spam exploits
+      if (zone.matchBonusReady) {
+        zone.matchBonusReady = false;
+        this.stateManager.addScore(15);
+        this.stateManager.addHeat(-3);
+        if (this.level >= 2) {
+          this.waterLevel = Math.max(
+            GAME_CONFIG.WATER_MIN_LEVEL,
+            this.waterLevel - GAME_CONFIG.WATER_MATCH_RELIEF
+          );
+        }
+      }
       this.#spawnRing(zone.sealX, zone.sealY, GAME_CONFIG.COLORS.goldBright);
       this.#spawnRing(zone.x, zone.y, color.hex);
       this.#spawnEmberBurst(zone.sealX, zone.sealY, 14, GAME_CONFIG.COLORS.goldBright);
@@ -202,6 +218,7 @@ export class GameEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.sound.stopMusic();
     this.input.destroy();
     this.renderer.destroy();
   }
@@ -223,7 +240,7 @@ export class GameEngine {
         level === 1
           ? (targetIndex + 1) % FILAMENT_COLORS.length
           : (targetIndex + (idx === 1 ? 0 : 1)) % FILAMENT_COLORS.length;
-      const startAngle = currentIndex * stepAngle;
+      const startAngle = -currentIndex * stepAngle;
       return {
         ...pos,
         index: idx,
@@ -233,6 +250,8 @@ export class GameEngine {
         integrity: 100,
         warning: false,
         melting: false,
+        submerged: false,
+        matchBonusReady: currentIndex !== targetIndex,
         inRange: pos.initialTemp >= pos.targetMin && pos.initialTemp <= pos.targetMax,
         shiftTimer: level === 1 ? 999 : level === 4 ? 2.6 + idx * 0.9 : level === 3 ? 3.2 + idx * 1.1 : 4.2 + idx * 1.8,
         stability: currentIndex === targetIndex ? 1 : 0,
@@ -249,9 +268,12 @@ export class GameEngine {
     const dt = Math.min(Math.max(rawDt, 0), GAME_CONFIG.MAX_DELTA_TIME);
 
     this.#handleGlobalShortcuts();
+
+    const isPlaying = this.stateManager.state === GAME_STATES.PLAYING;
+    this.input.setGameplayActive(isPlaying);
     this.#updateHover();
 
-    if (this.stateManager.state === GAME_STATES.PLAYING) {
+    if (isPlaying) {
       this.#update(dt);
     } else {
       this.#updateVisuals(dt * 0.6);
@@ -297,9 +319,11 @@ export class GameEngine {
     }
     const hit = this.#hitTestZone(this.input.pointer.x, this.input.pointer.y);
     this.hoveredZoneIndex = hit;
-    this.canvas.style.cursor = hit !== -1 ? 'pointer' : 'default';
     if (hit !== -1 && this.stateManager.state === GAME_STATES.PLAYING) {
+      this.canvas.style.cursor = this.zones[hit].submerged ? 'not-allowed' : 'pointer';
       this.selectedZoneIndex = hit;
+    } else {
+      this.canvas.style.cursor = 'default';
     }
   }
 
@@ -333,16 +357,16 @@ export class GameEngine {
       this.selectZone(this.selectedZoneIndex + 1);
     }
 
-    // Direct select & rotate with 1, 2, 3
-    if (this.input.consumeJustPressed('Digit1')) {
+    // Direct select & rotate with 1, 2, 3 (only if zone exists)
+    if (this.input.consumeJustPressed('Digit1') && this.zones[0]) {
       this.selectZone(0);
       this.rotateZoneColor(0, 1);
     }
-    if (this.input.consumeJustPressed('Digit2')) {
+    if (this.input.consumeJustPressed('Digit2') && this.zones[1]) {
       this.selectZone(1);
       this.rotateZoneColor(1, 1);
     }
-    if (this.input.consumeJustPressed('Digit3')) {
+    if (this.input.consumeJustPressed('Digit3') && this.zones[2]) {
       this.selectZone(2);
       this.rotateZoneColor(2, 1);
     }
@@ -406,9 +430,15 @@ export class GameEngine {
         mismatchedCount += 1;
         zone.stability = Math.max(0, zone.stability - dt * 2.0);
 
-        // Drift temperature upward while filament is mismatched (stricter in Final Chamber)
-        const driftMult = this.level === 4 ? 1.35 : this.level === 3 ? 1.15 : 1;
+        // Drift temperature upward while filament is mismatched (gentle in Level 1 tutorial)
+        const driftMult =
+          this.level === 1 ? 0.25 : this.level === 4 ? 1.35 : this.level === 3 ? 1.15 : 1;
         zone.temp += GAME_CONFIG.ZONE_DRIFT_RATE * driftMult * dt;
+
+        // Prevent beginner tutorial from melting before the player learns the controls
+        if (this.level === 1) {
+          zone.temp = Math.min(zone.temp, zone.maxTemp - 80);
+        }
 
         if (Math.random() < dt * 4) {
           this.#spawnEmberBurst(zone.x, zone.y, 1, FILAMENT_COLORS[zone.currentIndex].hex);
@@ -429,7 +459,7 @@ export class GameEngine {
           this.#spawnEmberBurst(zone.x, zone.y, 1, '#ff3b30');
         }
         if (zone.integrity <= 0) {
-          this.triggerGameOver();
+          this.triggerGameOver(`${zone.label} core melted past ${zone.maxTemp}°C.`);
           return;
         }
       } else if (zone.inRange && zone.integrity < 100) {
@@ -446,6 +476,7 @@ export class GameEngine {
           (zone.targetIndex + 1 + Math.floor(Math.random() * (FILAMENT_COLORS.length - 1))) %
           FILAMENT_COLORS.length;
         zone.targetIndex = nextTarget;
+        zone.matchBonusReady = true;
         const shiftMin = this.level === 4 ? 2.6 : this.level === 3 ? 3.2 : GAME_CONFIG.TARGET_SHIFT_MIN;
         const shiftMax = this.level === 4 ? 4.8 : this.level === 3 ? 5.8 : GAME_CONFIG.TARGET_SHIFT_MAX;
         zone.shiftTimer = shiftMin + Math.random() * (shiftMax - shiftMin);
@@ -454,14 +485,23 @@ export class GameEngine {
       }
     }
 
-    // Level 1 Tutorial: no water surge or ink fading — just learn filament matching!
+    // Level 1 Tutorial: gentle heat, no water surge or ink fading — just learn filament matching!
     if (this.level === 1) {
       if (alignedCount === this.zones.length) {
         this.tutorialProgress = Math.min(100, this.tutorialProgress + dt * 22);
+        this.stateManager.addHeat(-GAME_CONFIG.HEAT_COOL_WHEN_ALIGNED * dt);
         if (this.tutorialProgress >= 100) {
           this.stateManager.addScore(50);
           this.startLevel2();
         }
+      } else {
+        this.stateManager.addHeat(1.2 * dt);
+        this.stateManager.setHeat(Math.min(72, this.stateManager.heat));
+      }
+      if (this.input.consumeJustPressed('Space') && alignedCount === this.zones.length) {
+        this.sound.playAlign();
+        this.stateManager.addHeat(-8);
+        this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
       }
       this.waterLevel = 0;
       this.inkClarity = 100;
@@ -506,11 +546,22 @@ export class GameEngine {
       this.#spawnRing(GAME_CONFIG.CENTER_X, surgeY, 'rgba(130, 196, 235, 0.75)');
     }
 
-    // Rising water dynamics
+    // Rising water dynamics — drain when all zones (or all accessible zones) are aligned
+    const accessibleZones = this.zones.filter((z) => !z.submerged);
+    const accessibleAligned =
+      accessibleZones.length > 0 &&
+      accessibleZones.every((z) => z.currentIndex === z.targetIndex);
+
     if (alignedCount === this.zones.length) {
       this.waterLevel = Math.max(
         GAME_CONFIG.WATER_MIN_LEVEL,
         this.waterLevel - GAME_CONFIG.WATER_ALIGNED_DRAIN_RATE * dt
+      );
+    } else if (accessibleAligned && accessibleZones.length < this.zones.length) {
+      // Allow rescuing submerged lower levers by keeping upper zones aligned
+      this.waterLevel = Math.max(
+        GAME_CONFIG.WATER_MIN_LEVEL,
+        this.waterLevel - GAME_CONFIG.WATER_PARTIAL_DRAIN_RATE * dt
       );
     } else {
       this.waterLevel = Math.min(
@@ -573,10 +624,13 @@ export class GameEngine {
     }
 
     // Re-ink manuscript (R) to restore fading instructions & marginalia
-    if (this.input.consumeJustPressed('KeyR')) {
+    if (this.input.consumeJustPressed('KeyR') && this.inkClarity < 99) {
+      const awardScore = this.inkClarity < 85;
       this.sound.playReInk();
       this.inkClarity = Math.min(100, this.inkClarity + GAME_CONFIG.INK_RESTORE_AMOUNT);
-      this.stateManager.addScore(5);
+      if (awardScore) {
+        this.stateManager.addScore(5);
+      }
       this.#spawnRing(GAME_CONFIG.CENTER_X, 52, GAME_CONFIG.COLORS.goldBright);
       this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, 52, 8, GAME_CONFIG.COLORS.inkDark);
     }
@@ -589,10 +643,13 @@ export class GameEngine {
       inkMult;
     this.inkClarity = Math.max(0, this.inkClarity - inkFade * dt);
 
-    // Calming pulse (Space) when all zones are aligned
+    // Calming pulse (Space) when aligned, or emergency steam vent when dials are submerged
     if (this.input.consumeJustPressed('Space')) {
+      const anySubmerged = this.zones.some((z) => z.submerged);
       if (alignedCount === this.zones.length) {
+        this.sound.playAlign();
         this.stateManager.addHeat(-GAME_CONFIG.PULSE_COOL_AMOUNT);
+        this.waterLevel = Math.max(GAME_CONFIG.WATER_MIN_LEVEL, this.waterLevel - 8);
         this.inkClarity = Math.min(100, this.inkClarity + 20);
         this.stateManager.addScore(25);
         this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
@@ -602,7 +659,23 @@ export class GameEngine {
           20,
           GAME_CONFIG.COLORS.goldBright
         );
+      } else if (anySubmerged) {
+        // Emergency steam vent prevents permanent flood softlock at a modest heat cost
+        this.sound.playSurge();
+        this.waterLevel = Math.max(
+          GAME_CONFIG.WATER_MIN_LEVEL,
+          this.waterLevel - GAME_CONFIG.WATER_VENT_AMOUNT
+        );
+        this.stateManager.addHeat(6);
+        this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 'rgba(130, 196, 235, 0.85)');
+        this.#spawnEmberBurst(
+          GAME_CONFIG.CENTER_X,
+          GAME_CONFIG.CENTER_Y,
+          16,
+          'rgba(220, 240, 255, 0.85)'
+        );
       } else {
+        this.sound.playLocked();
         this.stateManager.addHeat(4);
       }
     }
@@ -610,7 +683,7 @@ export class GameEngine {
     this.#updateVisuals(dt);
 
     if (this.stateManager.heat >= GAME_CONFIG.OVERHEAT_THRESHOLD) {
-      this.triggerGameOver();
+      this.triggerGameOver('Central pyrometer reached critical overheat (100°).');
     }
   }
 

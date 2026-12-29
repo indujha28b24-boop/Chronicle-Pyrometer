@@ -11,6 +11,7 @@ export class SoundEngine {
     this.musicEnabled = true;
     this.volume = 0.8;
     this.musicPaused = false;
+    this.musicShouldPlay = false;
   }
 
   get muted() {
