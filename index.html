@@ -32,6 +32,14 @@
           <span class="hud__label">Chamber</span>
           <span class="hud__value" id="hud-level">I</span>
         </div>
+        <div class="hud__item">
+          <span class="hud__label">Water</span>
+          <span class="hud__value hud__value--sm" id="hud-water">0%</span>
+        </div>
+        <div class="hud__item">
+          <span class="hud__label">Ink</span>
+          <span class="hud__value hud__value--sm" id="hud-ink">100%</span>
+        </div>
       </div>
 
       <div class="hud__group hud__group--center">
@@ -50,6 +58,12 @@
         </button>
       </div>
     </header>
+    <div
+      id="hud-objective"
+      style="text-align:center;font-family:var(--font-display);font-size:11px;font-weight:700;letter-spacing:0.12em;color:var(--parchment-light);text-transform:uppercase;opacity:0.9;"
+    >
+      Objective: Align Kiln I to its target seal
+    </div>
 
     <main class="stage">
       <canvas id="game-canvas" width="960" height="540" aria-label="Game Canvas"></canvas>

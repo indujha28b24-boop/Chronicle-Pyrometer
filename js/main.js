@@ -17,6 +17,9 @@ function bootstrap() {
   const hudBest = document.getElementById('hud-best');
   const hudTime = document.getElementById('hud-time');
   const hudLevel = document.getElementById('hud-level');
+  const hudWater = document.getElementById('hud-water');
+  const hudInk = document.getElementById('hud-ink');
+  const hudObjective = document.getElementById('hud-objective');
   const hudHeatFill = document.getElementById('hud-heat-fill');
   const hudHeatValue = document.getElementById('hud-heat-value');
   const btnPause = document.getElementById('btn-pause');
@@ -33,6 +36,12 @@ function bootstrap() {
   const finalRank = document.getElementById('final-rank');
 
   const LEVEL_LABELS = { 1: 'I', 2: 'II', 3: 'III', 4: 'FINAL' };
+  const LEVEL_OBJECTIVES = {
+    1: 'Objective: Align Kiln I with its target seal to advance',
+    2: 'Objective: Regulate all 3 split lanes & drain rising water (300 pts for III)',
+    3: 'Objective: Survive rapid shifts, fading ink [R], and surges (750 pts for Final)',
+    4: 'Objective: Master the Grand Pyrometer & keep all fragile cores intact',
+  };
 
   function getPerformanceRank(level, score) {
     if (level >= 4 || score >= 900) return 'Grand Pyrometer';
@@ -48,6 +57,9 @@ function bootstrap() {
     hudBest.textContent = String(snap.bestScore);
     hudTime.textContent = formatTime(snap.elapsedTime);
     hudLevel.textContent = LEVEL_LABELS[levelNum] ?? String(levelNum);
+    hudWater.textContent = `${Math.round(engine.waterLevel ?? 0)}%`;
+    hudInk.textContent = `${Math.round(engine.inkClarity ?? 100)}%`;
+    hudObjective.textContent = LEVEL_OBJECTIVES[levelNum] ?? LEVEL_OBJECTIVES[1];
     hudHeatFill.style.width = `${snap.heat}%`;
     hudHeatValue.textContent = `${Math.round(snap.heat)}°`;
 
