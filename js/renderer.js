@@ -78,7 +78,7 @@ export class Renderer {
     this.#drawRings(scene.rings);
     this.#drawWater(scene.waterLevel ?? 0, scene.bubbles ?? []);
     this.#drawParticles(scene.particles);
-    this.#drawWaterIndicator(scene.waterLevel ?? 0);
+    this.#drawWaterIndicator(scene.waterLevel ?? 0, scene.waterSurgeTimer ?? 10);
     this.#drawDangerVignette(scene.zones, scene.heat);
     this.#drawGoldenBorders();
 
@@ -401,17 +401,21 @@ export class Renderer {
       ctx.lineWidth = aligned ? 4 : 2.5;
       ctx.stroke();
 
-      // Inner emblem and key hint
-      ctx.fillStyle = COLORS.parchmentLight;
+      // Inner emblem and key hint (or SUBMERGED lock indicator)
+      ctx.fillStyle = zone.submerged ? 'rgba(218, 240, 255, 0.72)' : COLORS.parchmentLight;
       ctx.font = '700 11px "Cinzel", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(zone.label.toUpperCase(), zone.x, zone.y - 12);
-      ctx.font = '700 13px "Cinzel", Georgia, serif';
-      ctx.fillText(currentColor.name.toUpperCase(), zone.x, zone.y + 4);
-      ctx.font = '600 10px "Cinzel", Georgia, serif';
-      ctx.fillStyle = 'rgba(246, 235, 209, 0.85)';
-      ctx.fillText(`[${zone.key}]`, zone.x, zone.y + 20);
+      ctx.font = '700 12px "Cinzel", Georgia, serif';
+      ctx.fillText(
+        zone.submerged ? 'LOCKED' : currentColor.name.toUpperCase(),
+        zone.x,
+        zone.y + 4
+      );
+      ctx.font = '600 9px "Cinzel", Georgia, serif';
+      ctx.fillStyle = zone.submerged ? 'rgba(180, 224, 250, 0.9)' : 'rgba(246, 235, 209, 0.85)';
+      ctx.fillText(zone.submerged ? 'SUBMERGED' : `[${zone.key}]`, zone.x, zone.y + 20);
       ctx.restore();
 
       // Individual zone temperature bar & target range badge
@@ -544,7 +548,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  #drawWaterIndicator(waterLevel) {
+  #drawWaterIndicator(waterLevel, waterSurgeTimer = 10) {
     const { ctx, worldWidth } = this;
     const { COLORS } = GAME_CONFIG;
     const x = worldWidth - 56;
@@ -567,7 +571,7 @@ export class Renderer {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y, w, h);
 
-    // Label
+    // Label + surge countdown
     ctx.fillStyle = COLORS.inkDark;
     ctx.font = '700 9px "Cinzel", Georgia, serif';
     ctx.textAlign = 'center';
@@ -576,6 +580,9 @@ export class Renderer {
     ctx.textBaseline = 'top';
     ctx.fillStyle = waterLevel >= 70 ? COLORS.rubric : COLORS.lapis;
     ctx.fillText(`${Math.round(waterLevel)}%`, x + w * 0.5, y + h + 5);
+    ctx.font = '600 8px "Cinzel", Georgia, serif';
+    ctx.fillStyle = waterSurgeTimer <= 3 ? COLORS.rubric : 'rgba(92, 67, 44, 0.9)';
+    ctx.fillText(`SURGE ${Math.ceil(waterSurgeTimer)}s`, x + w * 0.5, y + h + 17);
     ctx.restore();
   }
 

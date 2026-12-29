@@ -22,6 +22,7 @@ export class GameEngine {
     this.rings = [];
     this.bubbles = [];
     this.waterLevel = 10; // percentage 0..100
+    this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.hoveredZoneIndex = -1;
     this.selectedZoneIndex = 0;
   }
@@ -37,6 +38,7 @@ export class GameEngine {
     this.rings = [];
     this.bubbles = [];
     this.waterLevel = 10;
+    this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.selectedZoneIndex = 0;
     this.stateManager.resetRun();
     this.stateManager.setHeat(22);
@@ -71,6 +73,13 @@ export class GameEngine {
   rotateZoneColor(index, direction = 1) {
     const zone = this.zones[index];
     if (!zone) return;
+
+    // Submerged controls are locked and unavailable until water drains
+    if (zone.submerged) {
+      this.#spawnRing(zone.x, zone.y, 'rgba(130, 196, 235, 0.8)');
+      this.#spawnEmberBurst(zone.x, zone.y, 5, 'rgba(200, 232, 250, 0.85)');
+      return;
+    }
 
     const count = FILAMENT_COLORS.length;
     const step = direction >= 0 ? 1 : -1;
@@ -144,6 +153,7 @@ export class GameEngine {
       rings: this.rings,
       bubbles: this.bubbles,
       waterLevel: this.waterLevel,
+      waterSurgeTimer: this.waterSurgeTimer,
       heat: this.stateManager.heat,
       hoveredZoneIndex: this.hoveredZoneIndex,
       selectedZoneIndex: this.selectedZoneIndex,
@@ -324,6 +334,29 @@ export class GameEngine {
         this.#spawnRing(zone.sealX, zone.sealY, FILAMENT_COLORS[nextTarget].hex);
         this.#spawnEmberBurst(zone.sealX, zone.sealY, 8, FILAMENT_COLORS[nextTarget].hex);
       }
+    }
+
+    // Automatic water surge every 10 seconds
+    this.waterSurgeTimer -= dt;
+    if (this.waterSurgeTimer <= 0) {
+      this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
+      this.waterLevel = Math.min(
+        GAME_CONFIG.WATER_MAX_LEVEL,
+        this.waterLevel + GAME_CONFIG.WATER_SURGE_AMOUNT
+      );
+      const surgeY =
+        GAME_CONFIG.WATER_BOTTOM_Y -
+        (this.waterLevel / 100) * (GAME_CONFIG.WATER_BOTTOM_Y - GAME_CONFIG.WATER_TOP_Y);
+      for (let s = 0; s < 14; s++) {
+        this.bubbles.push({
+          x: 40 + Math.random() * (GAME_CONFIG.WORLD_WIDTH - 80),
+          y: surgeY + 18 + Math.random() * 40,
+          vy: 38 + Math.random() * 38,
+          radius: 3 + Math.random() * 3.5,
+          wobble: Math.random() * Math.PI * 2,
+        });
+      }
+      this.#spawnRing(GAME_CONFIG.CENTER_X, surgeY, 'rgba(130, 196, 235, 0.75)');
     }
 
     // Rising water dynamics

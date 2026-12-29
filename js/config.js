@@ -46,6 +46,8 @@ export const GAME_CONFIG = {
   WATER_MAX_LEVEL: 100,
   WATER_BASE_RISE_RATE: 1.8,     // % per second
   WATER_ALIGNED_DRAIN_RATE: 2.6, // % drained per second when all zones are aligned
+  WATER_SURGE_INTERVAL: 10,      // Automatic surge every 10 seconds
+  WATER_SURGE_AMOUNT: 16,        // % added per automatic surge
   WATER_TOP_Y: 195,              // Highest water Y coordinate in virtual world
   WATER_BOTTOM_Y: 516,           // Empty water Y coordinate near bottom border
   SEAL_RADIUS: 34,
