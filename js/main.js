@@ -12,12 +12,19 @@ const DEFAULT_SETTINGS = {
 };
 
 const LEVEL_LABELS = { 1: 'I', 2: 'II', 3: 'III', 4: 'FINAL' };
-const LEVEL_OBJECTIVES = {
-  1: 'Objective: Align Kiln I with its target seal to advance',
-  2: 'Objective: Regulate all 3 split lanes & drain rising water (300 pts for III)',
-  3: 'Objective: Survive rapid shifts, fading ink [R], and surges (750 pts for Final)',
-  4: 'Objective: Master the Grand Pyrometer & reach 1,200 pts to seal the chronicle',
-};
+
+function getObjectiveText(levelNum, score, tutorialProgress) {
+  if (levelNum === 1) {
+    return `Objective: Align Kiln I with its target seal (${Math.round(tutorialProgress)}%)`;
+  }
+  if (levelNum === 2) {
+    return `Objective: Regulate 3 split lanes — reach 300 pts for Chamber III (${score} / 300)`;
+  }
+  if (levelNum === 3) {
+    return `Objective: Survive surges & fading ink [R] — reach 750 pts for Final (${score} / 750)`;
+  }
+  return `Objective: Seal the Grand Pyrometer — reach 1,200 pts (${score} / 1,200)`;
+}
 
 function formatTime(totalSeconds) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -110,6 +117,21 @@ function bootstrap() {
   let activeSubView = null;
   let resetConfirmTimer = null;
   let latestSnapshot = engine.stateManager.getSnapshot();
+  const hudCache = {};
+
+  function setTextCached(key, el, value) {
+    if (hudCache[key] !== value) {
+      hudCache[key] = value;
+      el.textContent = value;
+    }
+  }
+
+  function setColorCached(key, el, color) {
+    if (hudCache[key] !== color) {
+      hudCache[key] = color;
+      el.style.color = color;
+    }
+  }
 
   const settings = loadSettings();
 
@@ -191,21 +213,37 @@ function bootstrap() {
   // Apply initial settings
   applySettings();
 
-  // Sync UI with game state
+  // Sync UI with game state (DOM updates only on value change)
   engine.stateManager.subscribe((snap) => {
     latestSnapshot = snap;
     const levelNum = engine.level ?? 1;
+    const waterPct = Math.round(engine.waterLevel ?? 0);
+    const inkPct = Math.round(engine.inkClarity ?? 100);
+    const heatDeg = Math.round(snap.heat);
 
-    hudScore.textContent = String(snap.score);
-    hudBest.textContent = String(snap.bestScore);
-    menuBestScore.textContent = String(snap.bestScore);
-    hudTime.textContent = formatTime(snap.elapsedTime);
-    hudLevel.textContent = LEVEL_LABELS[levelNum] ?? String(levelNum);
-    hudWater.textContent = `${Math.round(engine.waterLevel ?? 0)}%`;
-    hudInk.textContent = `${Math.round(engine.inkClarity ?? 100)}%`;
-    hudObjective.textContent = LEVEL_OBJECTIVES[levelNum] ?? LEVEL_OBJECTIVES[1];
-    hudHeatFill.style.width = `${snap.heat}%`;
-    hudHeatValue.textContent = `${Math.round(snap.heat)}°`;
+    setTextCached('score', hudScore, String(snap.score));
+    setTextCached('best', hudBest, String(snap.bestScore));
+    setTextCached('menuBest', menuBestScore, String(snap.bestScore));
+    setTextCached('time', hudTime, formatTime(snap.elapsedTime));
+    setTextCached('level', hudLevel, LEVEL_LABELS[levelNum] ?? String(levelNum));
+    setTextCached('water', hudWater, `${waterPct}%`);
+    setTextCached('ink', hudInk, `${inkPct}%`);
+    setTextCached(
+      'objective',
+      hudObjective,
+      getObjectiveText(levelNum, snap.score, engine.tutorialProgress ?? 0)
+    );
+    setTextCached('heatText', hudHeatValue, `${heatDeg}°`);
+
+    setColorCached('waterColor', hudWater, waterPct >= 70 ? '#8f2419' : '');
+    setColorCached('inkColor', hudInk, inkPct < 35 ? '#8f2419' : '');
+    setColorCached('heatColor', hudHeatValue, heatDeg >= 75 ? '#8f2419' : '');
+
+    const heatWidth = `${Math.round(snap.heat)}%`;
+    if (hudCache.heatWidth !== heatWidth) {
+      hudCache.heatWidth = heatWidth;
+      hudHeatFill.style.width = heatWidth;
+    }
 
     if (snap.state === GAME_STATES.PLAYING && activeSubView !== null) {
       activeSubView = null;

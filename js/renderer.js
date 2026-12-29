@@ -19,7 +19,10 @@ export class Renderer {
     this.offsetY = 0;
     this.dpr = 1;
     this.time = 0;
+    this.parchmentCache = null;
+    this.borderCache = null;
 
+    this.#initStaticCaches();
     this.resize();
     window.addEventListener('resize', this.#onResize);
     if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
@@ -76,7 +79,6 @@ export class Renderer {
     ctx.clip();
 
     this.#drawParchment(scene.heat);
-    this.#drawRuledLines();
     if ((scene.level ?? 2) >= 2) {
       this.#drawSplitLanes();
     }
@@ -100,9 +102,121 @@ export class Renderer {
       this.#drawWaterIndicator(scene.waterLevel ?? 0, scene.waterSurgeTimer ?? 10);
     }
     this.#drawDangerVignette(scene.zones, scene.heat, reducedMotion);
+    this.#drawChamberBanner(scene.bannerText, scene.bannerAlpha ?? 0);
     this.#drawGoldenBorders();
 
     ctx.restore();
+  }
+
+  #initStaticCaches() {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return;
+    }
+
+    // Offscreen parchment + vignette + ruled lines cache (drawn once)
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = this.worldWidth;
+    pCanvas.height = this.worldHeight;
+    const pCtx = pCanvas.getContext('2d');
+    if (pCtx) {
+      const { worldWidth, worldHeight } = this;
+      const { COLORS } = GAME_CONFIG;
+
+      const grad = pCtx.createRadialGradient(
+        worldWidth * 0.5,
+        worldHeight * 0.48,
+        40,
+        worldWidth * 0.5,
+        worldHeight * 0.5,
+        worldWidth * 0.65
+      );
+      grad.addColorStop(0, COLORS.parchmentLight);
+      grad.addColorStop(0.55, COLORS.parchmentMid);
+      grad.addColorStop(1, COLORS.parchmentEdge);
+      pCtx.fillStyle = grad;
+      pCtx.fillRect(0, 0, worldWidth, worldHeight);
+
+      const vig = pCtx.createRadialGradient(
+        worldWidth * 0.5,
+        worldHeight * 0.5,
+        worldHeight * 0.35,
+        worldWidth * 0.5,
+        worldHeight * 0.5,
+        worldWidth * 0.62
+      );
+      vig.addColorStop(0, 'rgba(92, 60, 26, 0)');
+      vig.addColorStop(1, 'rgba(72, 46, 20, 0.28)');
+      pCtx.fillStyle = vig;
+      pCtx.fillRect(0, 0, worldWidth, worldHeight);
+
+      const pad = 34;
+      const step = 36;
+      pCtx.strokeStyle = COLORS.inkFaint;
+      pCtx.lineWidth = 1;
+      pCtx.beginPath();
+      for (let y = pad + step; y < worldHeight - pad; y += step) {
+        pCtx.moveTo(pad, y + 0.5);
+        pCtx.lineTo(worldWidth - pad, y + 0.5);
+      }
+      pCtx.moveTo(pad + 18.5, pad);
+      pCtx.lineTo(pad + 18.5, worldHeight - pad);
+      pCtx.moveTo(worldWidth - pad - 18.5, pad);
+      pCtx.lineTo(worldWidth - pad - 18.5, worldHeight - pad);
+      pCtx.stroke();
+
+      this.parchmentCache = pCanvas;
+    }
+
+    // Offscreen golden border & corner medallions cache (drawn once)
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width = this.worldWidth;
+    bCanvas.height = this.worldHeight;
+    const bCtx = bCanvas.getContext('2d');
+    if (bCtx) {
+      const { worldWidth, worldHeight } = this;
+      const { COLORS } = GAME_CONFIG;
+
+      bCtx.strokeStyle = COLORS.goldDeep;
+      bCtx.lineWidth = 10;
+      bCtx.strokeRect(5, 5, worldWidth - 10, worldHeight - 10);
+
+      bCtx.strokeStyle = COLORS.goldMid;
+      bCtx.lineWidth = 4;
+      bCtx.strokeRect(12, 12, worldWidth - 24, worldHeight - 24);
+
+      bCtx.strokeStyle = COLORS.rubric;
+      bCtx.lineWidth = 1.5;
+      bCtx.strokeRect(20, 20, worldWidth - 40, worldHeight - 40);
+
+      bCtx.strokeStyle = COLORS.goldBright;
+      bCtx.lineWidth = 1;
+      bCtx.strokeRect(24, 24, worldWidth - 48, worldHeight - 48);
+
+      const corners = [
+        [24, 24],
+        [worldWidth - 24, 24],
+        [24, worldHeight - 24],
+        [worldWidth - 24, worldHeight - 24],
+      ];
+      for (const [x, y] of corners) {
+        bCtx.fillStyle = COLORS.lapis;
+        bCtx.beginPath();
+        bCtx.arc(x, y, 11, 0, Math.PI * 2);
+        bCtx.fill();
+
+        bCtx.strokeStyle = COLORS.goldBright;
+        bCtx.lineWidth = 2;
+        bCtx.stroke();
+
+        bCtx.fillStyle = COLORS.goldBright;
+        bCtx.font = '700 12px "Cinzel", Georgia, serif';
+        bCtx.textAlign = 'center';
+        bCtx.textBaseline = 'middle';
+        bCtx.fillText('✦', x, y + 0.5);
+      }
+
+      this.borderCache = bCanvas;
+    }
   }
 
   destroy() {
@@ -119,21 +233,26 @@ export class Renderer {
 
   #drawParchment(heat) {
     const { ctx, worldWidth, worldHeight } = this;
-    const { COLORS } = GAME_CONFIG;
 
-    const grad = ctx.createRadialGradient(
-      worldWidth * 0.5,
-      worldHeight * 0.48,
-      40,
-      worldWidth * 0.5,
-      worldHeight * 0.5,
-      worldWidth * 0.65
-    );
-    grad.addColorStop(0, COLORS.parchmentLight);
-    grad.addColorStop(0.55, COLORS.parchmentMid);
-    grad.addColorStop(1, COLORS.parchmentEdge);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, worldWidth, worldHeight);
+    if (this.parchmentCache) {
+      ctx.drawImage(this.parchmentCache, 0, 0);
+    } else {
+      const { COLORS } = GAME_CONFIG;
+      const grad = ctx.createRadialGradient(
+        worldWidth * 0.5,
+        worldHeight * 0.48,
+        40,
+        worldWidth * 0.5,
+        worldHeight * 0.5,
+        worldWidth * 0.65
+      );
+      grad.addColorStop(0, COLORS.parchmentLight);
+      grad.addColorStop(0.55, COLORS.parchmentMid);
+      grad.addColorStop(1, COLORS.parchmentEdge);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, worldWidth, worldHeight);
+      this.#drawRuledLines();
+    }
 
     const heatRatio = Math.max(0, Math.min(1, heat / GAME_CONFIG.MAX_HEAT));
     if (heatRatio > 0.01) {
@@ -150,19 +269,6 @@ export class Renderer {
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, worldWidth, worldHeight);
     }
-
-    const vig = ctx.createRadialGradient(
-      worldWidth * 0.5,
-      worldHeight * 0.5,
-      worldHeight * 0.35,
-      worldWidth * 0.5,
-      worldHeight * 0.5,
-      worldWidth * 0.62
-    );
-    vig.addColorStop(0, 'rgba(92, 60, 26, 0)');
-    vig.addColorStop(1, 'rgba(72, 46, 20, 0.28)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, worldWidth, worldHeight);
   }
 
   #drawRuledLines() {
@@ -558,11 +664,13 @@ export class Renderer {
     ctx.fillStyle = 'rgba(26, 74, 118, 0.28)';
     ctx.fill();
 
-    // Front deep lapis water volume
+    // Front deep lapis water volume (single trig sample pass reused for crest stroke)
+    const crest = [];
     ctx.beginPath();
     ctx.moveTo(0, worldHeight);
     for (let x = 0; x <= worldWidth; x += 20) {
       const y = waterY + Math.sin(x * 0.02 + this.time * 3.0) * 6;
+      crest.push([x, y]);
       ctx.lineTo(x, y);
     }
     ctx.lineTo(worldWidth, worldHeight);
@@ -577,9 +685,9 @@ export class Renderer {
 
     // Shimmering foam crest
     ctx.beginPath();
-    for (let x = 0; x <= worldWidth; x += 20) {
-      const y = waterY + Math.sin(x * 0.02 + this.time * 3.0) * 6;
-      if (x === 0) ctx.moveTo(x, y);
+    for (let i = 0; i < crest.length; i++) {
+      const [x, y] = crest[i];
+      if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.strokeStyle = 'rgba(218, 240, 255, 0.65)';
@@ -782,7 +890,40 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  #drawChamberBanner(text, alpha) {
+    if (!text || alpha <= 0.02) return;
+    const { ctx, worldWidth } = this;
+    const { COLORS } = GAME_CONFIG;
+    const bannerW = 390;
+    const bannerH = 44;
+    const x = (worldWidth - bannerW) * 0.5;
+    const y = 176;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.fillStyle = 'rgba(246, 235, 209, 0.94)';
+    ctx.fillRect(x, y, bannerW, bannerH);
+    ctx.strokeStyle = COLORS.goldMid;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, bannerW, bannerH);
+    ctx.strokeStyle = COLORS.rubric;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 4, y + 4, bannerW - 8, bannerH - 8);
+
+    ctx.fillStyle = COLORS.rubric;
+    ctx.font = '700 14px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`✦  ${text.toUpperCase()}  ✦`, worldWidth * 0.5, y + bannerH * 0.5 + 1);
+    ctx.restore();
+  }
+
   #drawGoldenBorders() {
+    if (this.borderCache) {
+      this.ctx.drawImage(this.borderCache, 0, 0);
+      return;
+    }
+
     const { ctx, worldWidth, worldHeight } = this;
     const { COLORS } = GAME_CONFIG;
 

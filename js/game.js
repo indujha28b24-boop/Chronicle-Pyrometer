@@ -32,6 +32,8 @@ export class GameEngine {
     this.inkClarity = 100; // percentage 0..100
     this.hoveredZoneIndex = -1;
     this.selectedZoneIndex = 0;
+    this.bannerText = '';
+    this.bannerTimer = 0;
     this.displaySettings = {
       reducedMotion: false,
       highContrast: false,
@@ -73,6 +75,13 @@ export class GameEngine {
     this.stateManager.setState(GAME_STATES.PLAYING);
     this.sound.setMusicPaused(false);
     this.sound.startMusic();
+    const bannerTitles = {
+      1: 'Chamber I — Apprentice Kiln',
+      2: 'Chamber II — Split Lanes',
+      3: 'Chamber III — Master Trial',
+      4: 'Final Chamber — Grand Pyrometer',
+    };
+    this.#showBanner(bannerTitles[level] ?? `Chamber ${level}`);
     if (level >= 2) {
       this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
       this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 20 + level * 4, GAME_CONFIG.COLORS.goldBright);
@@ -88,6 +97,7 @@ export class GameEngine {
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 100;
     this.selectedZoneIndex = 0;
+    this.#showBanner('Chamber II — Split Lanes');
     this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
     this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 24, GAME_CONFIG.COLORS.goldBright);
   }
@@ -101,6 +111,7 @@ export class GameEngine {
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 100;
     this.selectedZoneIndex = 0;
+    this.#showBanner('Chamber III — Master Trial');
     this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.rubric);
     this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
     this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 32, GAME_CONFIG.COLORS.goldBright);
@@ -115,6 +126,7 @@ export class GameEngine {
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 92;
     this.selectedZoneIndex = 0;
+    this.#showBanner('Final Chamber — Grand Pyrometer');
     this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.rubric);
     this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
     this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 40, GAME_CONFIG.COLORS.rubric);
@@ -144,6 +156,8 @@ export class GameEngine {
     this.rings = [];
     this.bubbles = [];
     this.selectedZoneIndex = 0;
+    this.bannerText = '';
+    this.bannerTimer = 0;
     this.stateManager.resetRun();
     this.stateManager.setState(GAME_STATES.MENU);
   }
@@ -274,7 +288,9 @@ export class GameEngine {
     this.#updateHover();
 
     if (isPlaying) {
-      this.#update(dt);
+      this.stateManager.batch(() => {
+        this.#update(dt);
+      });
     } else {
       this.#updateVisuals(dt * 0.6);
     }
@@ -292,6 +308,8 @@ export class GameEngine {
       heat: this.stateManager.heat,
       hoveredZoneIndex: this.hoveredZoneIndex,
       selectedZoneIndex: this.selectedZoneIndex,
+      bannerText: this.bannerText,
+      bannerAlpha: Math.max(0, Math.min(1, this.bannerTimer / 0.8)),
       reducedMotion: this.displaySettings.reducedMotion,
       highContrast: this.displaySettings.highContrast,
     });
@@ -535,6 +553,7 @@ export class GameEngine {
         GAME_CONFIG.WATER_BOTTOM_Y -
         (this.waterLevel / 100) * (GAME_CONFIG.WATER_BOTTOM_Y - GAME_CONFIG.WATER_TOP_Y);
       for (let s = 0; s < 14; s++) {
+        if (this.bubbles.length >= 60) break;
         this.bubbles.push({
           x: 40 + Math.random() * (GAME_CONFIG.WORLD_WIDTH - 80),
           y: surgeY + 18 + Math.random() * 40,
@@ -576,7 +595,7 @@ export class GameEngine {
 
     for (const zone of this.zones) {
       zone.submerged = zone.y + GAME_CONFIG.NODE_RADIUS * 0.25 >= waterY;
-      if (zone.submerged && Math.random() < dt * 5) {
+      if (zone.submerged && this.particles.length < 180 && Math.random() < dt * 5) {
         this.particles.push({
           x: zone.x + (Math.random() - 0.5) * 44,
           y: waterY + 2,
@@ -590,8 +609,8 @@ export class GameEngine {
       }
     }
 
-    // Spawn ambient bubbles inside water volume
-    if (this.waterLevel > 6 && Math.random() < dt * 8) {
+    // Spawn ambient bubbles inside water volume (capped for smooth performance)
+    if (this.waterLevel > 6 && this.bubbles.length < 60 && Math.random() < dt * 8) {
       this.bubbles.push({
         x: 34 + Math.random() * (GAME_CONFIG.WORLD_WIDTH - 68),
         y: GAME_CONFIG.WATER_BOTTOM_Y + 4,
@@ -688,6 +707,13 @@ export class GameEngine {
   }
 
   #updateVisuals(dt) {
+    if (this.bannerTimer > 0) {
+      this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+      if (this.bannerTimer === 0) {
+        this.bannerText = '';
+      }
+    }
+
     // Smoothly ease zone dial rotation and bounce scale
     const lerp = Math.min(1, dt * 14);
     for (const zone of this.zones) {
@@ -719,7 +745,15 @@ export class GameEngine {
     }
   }
 
+  #showBanner(text) {
+    this.bannerText = text;
+    this.bannerTimer = 2.4;
+  }
+
   #spawnRing(x, y, color) {
+    if (this.rings.length >= 16) {
+      this.rings.shift();
+    }
     this.rings.push({
       x,
       y,
@@ -733,6 +767,9 @@ export class GameEngine {
 
   #spawnEmberBurst(x, y, count, color = GAME_CONFIG.COLORS.ember) {
     for (let i = 0; i < count; i++) {
+      if (this.particles.length >= 180) {
+        this.particles.shift();
+      }
       const angle = Math.random() * Math.PI * 2;
       const speed = 35 + Math.random() * 110;
       const maxLife = 0.35 + Math.random() * 0.45;

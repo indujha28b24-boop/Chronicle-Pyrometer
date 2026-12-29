@@ -12,6 +12,25 @@ export class GameStateManager {
     this.elapsedTime = 0;
     this.heat = 0;
     this.listeners = new Set();
+    this.batchDepth = 0;
+    this.dirty = false;
+  }
+
+  /**
+   * Batch multiple metric mutations so subscribers run once at the end.
+   * @param {() => void} fn
+   */
+  batch(fn) {
+    this.batchDepth += 1;
+    try {
+      fn();
+    } finally {
+      this.batchDepth -= 1;
+      if (this.batchDepth === 0 && this.dirty) {
+        this.dirty = false;
+        this.#emit();
+      }
+    }
   }
 
   /**
@@ -82,6 +101,14 @@ export class GameStateManager {
   }
 
   #notify() {
+    if (this.batchDepth > 0) {
+      this.dirty = true;
+      return;
+    }
+    this.#emit();
+  }
+
+  #emit() {
     const snapshot = this.getSnapshot();
     for (const listener of this.listeners) {
       listener(snapshot);
