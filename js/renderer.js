@@ -71,7 +71,7 @@ export class Renderer {
 
     this.#drawParchment(scene.heat);
     this.#drawRuledLines();
-    this.#drawMarginalia(scene.inkClarity ?? 100);
+    this.#drawMarginalia(scene.inkClarity ?? 100, scene.level ?? 2, scene.tutorialProgress ?? 0);
     this.#drawAstrolabeAndSymbols(scene.heat);
     this.#drawFilaments(scene.zones);
     this.#drawCentralPyrometer(scene.heat, scene.zones);
@@ -84,8 +84,10 @@ export class Renderer {
     this.#drawRings(scene.rings);
     this.#drawWater(scene.waterLevel ?? 0, scene.bubbles ?? []);
     this.#drawParticles(scene.particles);
-    this.#drawInkIndicator(scene.inkClarity ?? 100);
-    this.#drawWaterIndicator(scene.waterLevel ?? 0, scene.waterSurgeTimer ?? 10);
+    if ((scene.level ?? 2) >= 2) {
+      this.#drawInkIndicator(scene.inkClarity ?? 100);
+      this.#drawWaterIndicator(scene.waterLevel ?? 0, scene.waterSurgeTimer ?? 10);
+    }
     this.#drawDangerVignette(scene.zones, scene.heat);
     this.#drawGoldenBorders();
 
@@ -558,7 +560,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  #drawMarginalia(inkClarity) {
+  #drawMarginalia(inkClarity, level = 2, tutorialProgress = 0) {
     const { ctx, worldWidth } = this;
     const { COLORS, INK_LOW_THRESHOLD } = GAME_CONFIG;
     const alpha = Math.max(0.1, Math.min(1, inkClarity / 100));
@@ -567,12 +569,31 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
+    if (level === 1) {
+      ctx.fillStyle = COLORS.lapis;
+      ctx.font = '700 12px "Cinzel", Georgia, serif';
+      ctx.fillText(
+        'LEVEL I  •  TUTORIAL: CLICK THE DIAL OR PRESS [1] TO MATCH THE TARGET SEAL',
+        worldWidth * 0.5,
+        48
+      );
+      ctx.fillStyle = COLORS.rubric;
+      ctx.font = '700 10px "Cinzel", Georgia, serif';
+      ctx.fillText(
+        `OBJECTIVE: KEEP KILN I ALIGNED TO ADVANCE  (${Math.round(tutorialProgress)}%)`,
+        worldWidth * 0.5,
+        66
+      );
+      ctx.restore();
+      return;
+    }
+
     // Top illuminated manuscript rubric instruction
     ctx.globalAlpha = alpha;
     ctx.fillStyle = COLORS.rubric;
     ctx.font = '700 11px "Cinzel", Georgia, serif';
     ctx.fillText(
-      '✦  MATCH FILAMENT SEALS TO REGULATE KILN  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK  ✦',
+      'LEVEL II  •  MATCH FILAMENT SEALS  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK',
       worldWidth * 0.5,
       50
     );

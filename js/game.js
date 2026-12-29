@@ -21,7 +21,9 @@ export class GameEngine {
     this.particles = [];
     this.rings = [];
     this.bubbles = [];
-    this.waterLevel = 10; // percentage 0..100
+    this.level = 1; // Level 1 = beginner tutorial (single kiln), Level 2 = full kiln
+    this.tutorialProgress = 0; // 0..100%
+    this.waterLevel = 0; // percentage 0..100
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 100; // percentage 0..100
     this.hoveredZoneIndex = -1;
@@ -34,17 +36,31 @@ export class GameEngine {
   }
 
   startGame() {
-    this.zones = this.#createInitialZones();
+    this.level = 1;
+    this.tutorialProgress = 0;
+    this.zones = this.#createZonesForLevel(1);
     this.particles = [];
     this.rings = [];
+    this.bubbles = [];
+    this.waterLevel = 0;
+    this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
+    this.inkClarity = 100;
+    this.selectedZoneIndex = 0;
+    this.stateManager.resetRun();
+    this.stateManager.setHeat(18);
+    this.stateManager.setState(GAME_STATES.PLAYING);
+  }
+
+  startLevel2() {
+    this.level = 2;
+    this.zones = this.#createZonesForLevel(2);
     this.bubbles = [];
     this.waterLevel = 10;
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 100;
     this.selectedZoneIndex = 0;
-    this.stateManager.resetRun();
-    this.stateManager.setHeat(22);
-    this.stateManager.setState(GAME_STATES.PLAYING);
+    this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
+    this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, 24, GAME_CONFIG.COLORS.goldBright);
   }
 
   togglePause() {
@@ -111,10 +127,22 @@ export class GameEngine {
   }
 
   #createInitialZones() {
+    return this.#createZonesForLevel(1);
+  }
+
+  #createZonesForLevel(level) {
     const stepAngle = (Math.PI * 2) / FILAMENT_COLORS.length;
-    return GAME_CONFIG.ZONE_POSITIONS.map((pos, idx) => {
+    const positions =
+      level === 1
+        ? [{ label: 'Kiln I', key: '1', x: 480, y: 385, sealX: 480, sealY: 120, targetMin: 420, targetMax: 520, initialTemp: 470, maxTemp: 760 }]
+        : GAME_CONFIG.ZONE_POSITIONS;
+
+    return positions.map((pos, idx) => {
       const targetIndex = idx % FILAMENT_COLORS.length;
-      const currentIndex = (targetIndex + (idx === 1 ? 0 : 1)) % FILAMENT_COLORS.length;
+      const currentIndex =
+        level === 1
+          ? (targetIndex + 1) % FILAMENT_COLORS.length
+          : (targetIndex + (idx === 1 ? 0 : 1)) % FILAMENT_COLORS.length;
       const startAngle = currentIndex * stepAngle;
       return {
         ...pos,
@@ -126,7 +154,7 @@ export class GameEngine {
         warning: false,
         melting: false,
         inRange: pos.initialTemp >= pos.targetMin && pos.initialTemp <= pos.targetMax,
-        shiftTimer: 5 + idx * 2.5,
+        shiftTimer: level === 1 ? 999 : 5 + idx * 2.5,
         stability: currentIndex === targetIndex ? 1 : 0,
         rotationAngle: startAngle,
         targetRotationAngle: startAngle,
@@ -154,6 +182,8 @@ export class GameEngine {
       particles: this.particles,
       rings: this.rings,
       bubbles: this.bubbles,
+      level: this.level,
+      tutorialProgress: this.tutorialProgress,
       waterLevel: this.waterLevel,
       waterSurgeTimer: this.waterSurgeTimer,
       inkClarity: this.inkClarity,
@@ -337,6 +367,21 @@ export class GameEngine {
         this.#spawnRing(zone.sealX, zone.sealY, FILAMENT_COLORS[nextTarget].hex);
         this.#spawnEmberBurst(zone.sealX, zone.sealY, 8, FILAMENT_COLORS[nextTarget].hex);
       }
+    }
+
+    // Level 1 Tutorial: no water surge or ink fading — just learn filament matching!
+    if (this.level === 1) {
+      if (alignedCount === this.zones.length) {
+        this.tutorialProgress = Math.min(100, this.tutorialProgress + dt * 22);
+        if (this.tutorialProgress >= 100) {
+          this.stateManager.addScore(50);
+          this.startLevel2();
+        }
+      }
+      this.waterLevel = 0;
+      this.inkClarity = 100;
+      this.#updateVisuals(dt);
+      return;
     }
 
     // Automatic water surge every 10 seconds
