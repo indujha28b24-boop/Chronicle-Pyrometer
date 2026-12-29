@@ -108,7 +108,6 @@ function bootstrap() {
 
   // Navigation sub-view state: null | 'levels' | 'instructions' | 'settings'
   let activeSubView = null;
-  let settingsReturnTo = 'menu'; // 'menu' | 'pause'
   let resetConfirmTimer = null;
   let latestSnapshot = engine.stateManager.getSnapshot();
 
@@ -175,12 +174,9 @@ function bootstrap() {
     btnResetBest.classList.remove('btn--danger-confirm');
   }
 
-  function openSubView(view, returnTarget = 'menu') {
+  function openSubView(view) {
     engine.sound.playUiClick();
     activeSubView = view;
-    if (view === 'settings') {
-      settingsReturnTo = returnTarget;
-    }
     clearResetConfirm();
     syncOverlays(latestSnapshot);
   }
@@ -258,7 +254,7 @@ function bootstrap() {
     openSubView('instructions');
   });
   document.getElementById('btn-open-settings').addEventListener('click', () => {
-    openSubView('settings', 'menu');
+    openSubView('settings');
   });
 
   // Level selection cards
@@ -348,7 +344,7 @@ function bootstrap() {
     engine.startLevel(engine.level ?? 1);
   });
   document.getElementById('btn-pause-settings').addEventListener('click', () => {
-    openSubView('settings', 'pause');
+    openSubView('settings');
   });
   document.getElementById('btn-restart-pause').addEventListener('click', () => {
     engine.sound.playUiClick();
