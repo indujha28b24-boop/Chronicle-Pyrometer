@@ -50,6 +50,12 @@ export const GAME_CONFIG = {
   WATER_SURGE_AMOUNT: 16,        // % added per automatic surge
   WATER_TOP_Y: 195,              // Highest water Y coordinate in virtual world
   WATER_BOTTOM_Y: 516,           // Empty water Y coordinate near bottom border
+
+  // Fading manuscript ink settings (0 = faded, 100 = crisp)
+  INK_FADE_RATE: 3.4,            // % lost per second
+  INK_HEAT_FADE_BONUS: 2.2,      // Extra %/s lost when heat >= 65%
+  INK_RESTORE_AMOUNT: 42,        // % restored when pressing R to re-ink
+  INK_LOW_THRESHOLD: 35,         // % where low-ink warning displays
   SEAL_RADIUS: 34,
   NODE_RADIUS: 42,
   CENTER_X: 480,

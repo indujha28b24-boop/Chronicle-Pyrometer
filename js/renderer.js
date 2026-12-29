@@ -71,13 +71,20 @@ export class Renderer {
 
     this.#drawParchment(scene.heat);
     this.#drawRuledLines();
+    this.#drawMarginalia(scene.inkClarity ?? 100);
     this.#drawAstrolabeAndSymbols(scene.heat);
     this.#drawFilaments(scene.zones);
     this.#drawCentralPyrometer(scene.heat, scene.zones);
-    this.#drawKilnZones(scene.zones, scene.hoveredZoneIndex, scene.selectedZoneIndex);
+    this.#drawKilnZones(
+      scene.zones,
+      scene.hoveredZoneIndex,
+      scene.selectedZoneIndex,
+      scene.inkClarity ?? 100
+    );
     this.#drawRings(scene.rings);
     this.#drawWater(scene.waterLevel ?? 0, scene.bubbles ?? []);
     this.#drawParticles(scene.particles);
+    this.#drawInkIndicator(scene.inkClarity ?? 100);
     this.#drawWaterIndicator(scene.waterLevel ?? 0, scene.waterSurgeTimer ?? 10);
     this.#drawDangerVignette(scene.zones, scene.heat);
     this.#drawGoldenBorders();
@@ -284,9 +291,10 @@ export class Renderer {
     ctx.restore();
   }
 
-  #drawKilnZones(zones, hoveredZoneIndex, selectedZoneIndex) {
+  #drawKilnZones(zones, hoveredZoneIndex, selectedZoneIndex, inkClarity = 100) {
     const { ctx } = this;
     const { COLORS } = GAME_CONFIG;
+    const inkAlpha = Math.max(0.14, Math.min(1, inkClarity / 100));
 
     for (const zone of zones) {
       const targetColor = FILAMENT_COLORS[zone.targetIndex];
@@ -306,12 +314,14 @@ export class Renderer {
       ctx.stroke();
 
       ctx.fillStyle = COLORS.parchmentLight;
+      ctx.globalAlpha = inkAlpha;
       ctx.font = '700 10px "Cinzel", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('TARGET', zone.sealX, zone.sealY - 8);
       ctx.font = '700 12px "Cinzel", Georgia, serif';
       ctx.fillText(targetColor.name.toUpperCase(), zone.sealX, zone.sealY + 8);
+      ctx.globalAlpha = 1;
       ctx.restore();
 
       // Interactive Filament Control Dial (with shake on danger/melting)
@@ -545,6 +555,73 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  #drawMarginalia(inkClarity) {
+    const { ctx, worldWidth } = this;
+    const { COLORS, INK_LOW_THRESHOLD } = GAME_CONFIG;
+    const alpha = Math.max(0.1, Math.min(1, inkClarity / 100));
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Top illuminated manuscript rubric instruction
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = COLORS.rubric;
+    ctx.font = '700 11px "Cinzel", Georgia, serif';
+    ctx.fillText(
+      '✦  MATCH FILAMENT SEALS TO REGULATE KILN  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK  ✦',
+      worldWidth * 0.5,
+      50
+    );
+    ctx.globalAlpha = 1;
+
+    // Warning prompt when ink is fading low
+    if (inkClarity < INK_LOW_THRESHOLD) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.time * 8);
+      ctx.fillStyle = `rgba(143, 36, 25, ${pulse})`;
+      ctx.font = '700 10px "Cinzel", Georgia, serif';
+      ctx.fillText('⚠ INK FADING — PRESS [R] TO RE-INK', worldWidth * 0.5, 68);
+    }
+    ctx.restore();
+  }
+
+  #drawInkIndicator(inkClarity) {
+    const { ctx } = this;
+    const { COLORS, INK_LOW_THRESHOLD } = GAME_CONFIG;
+    const x = 42;
+    const y = 175;
+    const w = 14;
+    const h = 190;
+    const fillH = Math.max(0, Math.min(1, inkClarity / 100)) * h;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(38, 26, 16, 0.85)';
+    ctx.fillRect(x, y, w, h);
+
+    const grad = ctx.createLinearGradient(x, y + h - fillH, x, y + h);
+    grad.addColorStop(0, inkClarity < INK_LOW_THRESHOLD ? '#c84b31' : '#5c432c');
+    grad.addColorStop(1, '#22150b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y + h - fillH, w, fillH);
+
+    ctx.strokeStyle = COLORS.goldMid;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.fillStyle = COLORS.inkDark;
+    ctx.font = '700 9px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('INK', x + w * 0.5, y - 5);
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = inkClarity < INK_LOW_THRESHOLD ? COLORS.rubric : COLORS.inkDark;
+    ctx.fillText(`${Math.round(inkClarity)}%`, x + w * 0.5, y + h + 5);
+    ctx.font = '600 8px "Cinzel", Georgia, serif';
+    ctx.fillStyle = 'rgba(92, 67, 44, 0.9)';
+    ctx.fillText('[R] INK', x + w * 0.5, y + h + 17);
     ctx.restore();
   }
 

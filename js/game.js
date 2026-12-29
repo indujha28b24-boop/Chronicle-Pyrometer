@@ -23,6 +23,7 @@ export class GameEngine {
     this.bubbles = [];
     this.waterLevel = 10; // percentage 0..100
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
+    this.inkClarity = 100; // percentage 0..100
     this.hoveredZoneIndex = -1;
     this.selectedZoneIndex = 0;
   }
@@ -39,6 +40,7 @@ export class GameEngine {
     this.bubbles = [];
     this.waterLevel = 10;
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
+    this.inkClarity = 100;
     this.selectedZoneIndex = 0;
     this.stateManager.resetRun();
     this.stateManager.setHeat(22);
@@ -154,6 +156,7 @@ export class GameEngine {
       bubbles: this.bubbles,
       waterLevel: this.waterLevel,
       waterSurgeTimer: this.waterSurgeTimer,
+      inkClarity: this.inkClarity,
       heat: this.stateManager.heat,
       hoveredZoneIndex: this.hoveredZoneIndex,
       selectedZoneIndex: this.selectedZoneIndex,
@@ -425,10 +428,25 @@ export class GameEngine {
       this.stateManager.addScore(GAME_CONFIG.SCORE_ALL_ALIGNED_BONUS * dt);
     }
 
+    // Re-ink manuscript (R) to restore fading instructions & marginalia
+    if (this.input.consumeJustPressed('KeyR')) {
+      this.inkClarity = Math.min(100, this.inkClarity + GAME_CONFIG.INK_RESTORE_AMOUNT);
+      this.stateManager.addScore(5);
+      this.#spawnRing(GAME_CONFIG.CENTER_X, 52, GAME_CONFIG.COLORS.goldBright);
+      this.#spawnEmberBurst(GAME_CONFIG.CENTER_X, 52, 8, GAME_CONFIG.COLORS.inkDark);
+    }
+
+    // Fading manuscript ink over time (faster under high kiln heat)
+    const inkFade =
+      GAME_CONFIG.INK_FADE_RATE +
+      (this.stateManager.heat >= 65 ? GAME_CONFIG.INK_HEAT_FADE_BONUS : 0);
+    this.inkClarity = Math.max(0, this.inkClarity - inkFade * dt);
+
     // Calming pulse (Space) when all zones are aligned
     if (this.input.consumeJustPressed('Space')) {
       if (alignedCount === this.zones.length) {
         this.stateManager.addHeat(-GAME_CONFIG.PULSE_COOL_AMOUNT);
+        this.inkClarity = Math.min(100, this.inkClarity + 20);
         this.stateManager.addScore(25);
         this.#spawnRing(GAME_CONFIG.CENTER_X, GAME_CONFIG.CENTER_Y, GAME_CONFIG.COLORS.goldBright);
         this.#spawnEmberBurst(
