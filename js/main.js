@@ -16,6 +16,7 @@ function bootstrap() {
   const hudScore = document.getElementById('hud-score');
   const hudBest = document.getElementById('hud-best');
   const hudTime = document.getElementById('hud-time');
+  const hudLevel = document.getElementById('hud-level');
   const hudHeatFill = document.getElementById('hud-heat-fill');
   const hudHeatValue = document.getElementById('hud-heat-value');
   const btnPause = document.getElementById('btn-pause');
@@ -29,12 +30,24 @@ function bootstrap() {
   const finalScore = document.getElementById('final-score');
   const finalBest = document.getElementById('final-best');
   const finalTime = document.getElementById('final-time');
+  const finalRank = document.getElementById('final-rank');
+
+  const LEVEL_LABELS = { 1: 'I', 2: 'II', 3: 'III', 4: 'FINAL' };
+
+  function getPerformanceRank(level, score) {
+    if (level >= 4 || score >= 900) return 'Grand Pyrometer';
+    if (level >= 3 || score >= 450) return 'Master Illuminator';
+    if (level >= 2 || score >= 150) return 'Kiln Artisan';
+    return 'Apprentice Scribe';
+  }
 
   // Sync UI with game state
   engine.stateManager.subscribe((snap) => {
+    const levelNum = engine.level ?? 1;
     hudScore.textContent = String(snap.score);
     hudBest.textContent = String(snap.bestScore);
     hudTime.textContent = formatTime(snap.elapsedTime);
+    hudLevel.textContent = LEVEL_LABELS[levelNum] ?? String(levelNum);
     hudHeatFill.style.width = `${snap.heat}%`;
     hudHeatValue.textContent = `${Math.round(snap.heat)}°`;
 
@@ -54,6 +67,7 @@ function bootstrap() {
       finalScore.textContent = String(snap.score);
       finalBest.textContent = String(snap.bestScore);
       finalTime.textContent = formatTime(snap.elapsedTime);
+      finalRank.textContent = `Chamber ${LEVEL_LABELS[levelNum] ?? levelNum} • ${getPerformanceRank(levelNum, snap.score)}`;
     }
   });
 
