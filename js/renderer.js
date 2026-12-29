@@ -71,6 +71,9 @@ export class Renderer {
 
     this.#drawParchment(scene.heat);
     this.#drawRuledLines();
+    if ((scene.level ?? 2) >= 2) {
+      this.#drawSplitLanes();
+    }
     this.#drawMarginalia(scene.inkClarity ?? 100, scene.level ?? 2, scene.tutorialProgress ?? 0);
     this.#drawAstrolabeAndSymbols(scene.heat);
     this.#drawFilaments(scene.zones);
@@ -170,6 +173,22 @@ export class Renderer {
     ctx.lineTo(worldWidth - pad - 18.5, worldHeight - pad);
 
     ctx.stroke();
+  }
+
+  #drawSplitLanes() {
+    const { ctx, worldHeight } = this;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(140, 100, 31, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 8]);
+    for (const laneX of [345, 615]) {
+      ctx.beginPath();
+      ctx.moveTo(laneX + 0.5, 86);
+      ctx.lineTo(laneX + 0.5, worldHeight - 44);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   #drawAstrolabeAndSymbols(heat) {
@@ -593,7 +612,7 @@ export class Renderer {
     ctx.fillStyle = COLORS.rubric;
     ctx.font = '700 11px "Cinzel", Georgia, serif';
     ctx.fillText(
-      'LEVEL II  •  MATCH FILAMENT SEALS  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK',
+      'LEVEL II  •  SPLIT LANES  •  [1–3 / CLICK] ROTATE  •  [R] RE-INK',
       worldWidth * 0.5,
       50
     );

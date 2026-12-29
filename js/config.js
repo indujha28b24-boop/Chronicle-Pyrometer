@@ -24,8 +24,8 @@ export const GAME_CONFIG = {
   PULSE_COOL_AMOUNT: 14,
   SCORE_PER_ALIGNED_ZONE: 3.5,
   SCORE_ALL_ALIGNED_BONUS: 8,
-  TARGET_SHIFT_MIN: 6.5,
-  TARGET_SHIFT_MAX: 11.5,
+  TARGET_SHIFT_MIN: 4.5,
+  TARGET_SHIFT_MAX: 8.2,
 
   // Layout of the 3 kiln zones in virtual space with individual target ranges (°C) and core max limits
   ZONE_POSITIONS: [
@@ -47,7 +47,7 @@ export const GAME_CONFIG = {
   WATER_BASE_RISE_RATE: 1.8,     // % per second
   WATER_ALIGNED_DRAIN_RATE: 2.6, // % drained per second when all zones are aligned
   WATER_SURGE_INTERVAL: 10,      // Automatic surge every 10 seconds
-  WATER_SURGE_AMOUNT: 16,        // % added per automatic surge
+  WATER_SURGE_AMOUNT: 18,        // % added per automatic surge in Level 2
   WATER_TOP_Y: 195,              // Highest water Y coordinate in virtual world
   WATER_BOTTOM_Y: 516,           // Empty water Y coordinate near bottom border
 

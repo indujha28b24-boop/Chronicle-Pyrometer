@@ -154,7 +154,7 @@ export class GameEngine {
         warning: false,
         melting: false,
         inRange: pos.initialTemp >= pos.targetMin && pos.initialTemp <= pos.targetMax,
-        shiftTimer: level === 1 ? 999 : 5 + idx * 2.5,
+        shiftTimer: level === 1 ? 999 : 4.2 + idx * 1.8,
         stability: currentIndex === targetIndex ? 1 : 0,
         rotationAngle: startAngle,
         targetRotationAngle: startAngle,
