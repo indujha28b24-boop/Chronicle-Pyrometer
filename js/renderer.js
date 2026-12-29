@@ -1,10 +1,11 @@
-import { GAME_CONFIG } from './config.js';
+import { FILAMENT_COLORS, GAME_CONFIG } from './config.js';
 
 const ANCIENT_SYMBOLS = ['☉', '☽', '☿', '♀', '♂', '♃', '♄', '🜂', '🜁', '🜄', '🜃', '✶'];
 
 /**
  * Handles responsive HTML5 Canvas sizing (with DPR scaling),
- * virtual coordinate letterboxing, and illuminated manuscript 2D rendering.
+ * virtual coordinate letterboxing, and illuminated manuscript +
+ * parchment-seal pyrometer rendering.
  */
 export class Renderer {
   constructor(canvas) {
@@ -51,7 +52,7 @@ export class Renderer {
     const { ctx } = this;
     const width = this.canvas.width / this.dpr;
     const height = this.canvas.height / this.dpr;
-    this.time += 0.008;
+    this.time += 0.016;
 
     // Reset transform and fill desk backdrop
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -71,8 +72,10 @@ export class Renderer {
     this.#drawParchment(scene.heat);
     this.#drawRuledLines();
     this.#drawAstrolabeAndSymbols(scene.heat);
+    this.#drawFilaments(scene.zones);
+    this.#drawCentralPyrometer(scene.heat, scene.zones);
+    this.#drawKilnZones(scene.zones, scene.hoveredZoneIndex);
     this.#drawParticles(scene.particles);
-    this.#drawPlayer(scene.player, scene.heat);
     this.#drawGoldenBorders();
 
     ctx.restore();
@@ -90,7 +93,6 @@ export class Renderer {
     const { ctx, worldWidth, worldHeight } = this;
     const { COLORS } = GAME_CONFIG;
 
-    // Radial aged parchment wash
     const grad = ctx.createRadialGradient(
       worldWidth * 0.5,
       worldHeight * 0.48,
@@ -105,7 +107,6 @@ export class Renderer {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, worldWidth, worldHeight);
 
-    // Subtle warm thermal illumination tied to pyrometer heat
     const heatRatio = Math.max(0, Math.min(1, heat / GAME_CONFIG.MAX_HEAT));
     if (heatRatio > 0.01) {
       const glow = ctx.createRadialGradient(
@@ -116,13 +117,12 @@ export class Renderer {
         worldHeight * 0.5,
         worldWidth * 0.52
       );
-      glow.addColorStop(0, `rgba(217, 110, 32, ${heatRatio * 0.22})`);
+      glow.addColorStop(0, `rgba(217, 110, 32, ${heatRatio * 0.24})`);
       glow.addColorStop(1, 'rgba(217, 110, 32, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, worldWidth, worldHeight);
     }
 
-    // Soft aged vignette around folio edges
     const vig = ctx.createRadialGradient(
       worldWidth * 0.5,
       worldHeight * 0.5,
@@ -151,7 +151,6 @@ export class Renderer {
       ctx.lineTo(worldWidth - pad, y + 0.5);
     }
 
-    // Double vertical margin rules like an illuminated folio
     ctx.moveTo(pad + 18.5, pad);
     ctx.lineTo(pad + 18.5, worldHeight - pad);
     ctx.moveTo(worldWidth - pad - 18.5, pad);
@@ -161,16 +160,15 @@ export class Renderer {
   }
 
   #drawAstrolabeAndSymbols(heat) {
-    const { ctx, worldWidth, worldHeight } = this;
-    const cx = worldWidth * 0.5;
-    const cy = worldHeight * 0.5;
+    const { ctx } = this;
+    const cx = GAME_CONFIG.CENTER_X;
+    const cy = GAME_CONFIG.CENTER_Y;
     const heatRatio = Math.max(0, Math.min(1, heat / GAME_CONFIG.MAX_HEAT));
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Concentric astrolabe rings
-    ctx.strokeStyle = 'rgba(140, 100, 31, 0.26)';
+    ctx.strokeStyle = 'rgba(140, 100, 31, 0.24)';
     ctx.lineWidth = 1.5;
     for (const r of [90, 145, 190, 204]) {
       ctx.beginPath();
@@ -178,11 +176,10 @@ export class Renderer {
       ctx.stroke();
     }
 
-    // Slowly rotating ancient symbols around the outer wheel
     ctx.save();
-    ctx.rotate(this.time * (0.18 + heatRatio * 0.55));
+    ctx.rotate(this.time * (0.08 + heatRatio * 0.25));
     ctx.font = '600 18px "Cinzel", Georgia, serif';
-    ctx.fillStyle = 'rgba(143, 36, 25, 0.36)';
+    ctx.fillStyle = 'rgba(143, 36, 25, 0.3)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -200,19 +197,161 @@ export class Renderer {
     }
     ctx.restore();
 
-    // Inner compass ticks
-    ctx.strokeStyle = 'rgba(31, 60, 107, 0.22)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 24; i++) {
-      const angle = (i / 24) * Math.PI * 2;
-      const inner = i % 2 === 0 ? 128 : 136;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
-      ctx.lineTo(Math.cos(angle) * 145, Math.sin(angle) * 145);
-      ctx.stroke();
-    }
-
     ctx.restore();
+  }
+
+  #drawFilaments(zones) {
+    const { ctx } = this;
+    const cx = GAME_CONFIG.CENTER_X;
+    const cy = GAME_CONFIG.CENTER_Y;
+
+    for (const zone of zones) {
+      const color = FILAMENT_COLORS[zone.currentIndex];
+      const aligned = zone.currentIndex === zone.targetIndex;
+      const flicker = aligned ? 1 : 0.6 + Math.sin(this.time * 18 + zone.index) * 0.35;
+
+      // Filament between center pyrometer and zone dial
+      ctx.save();
+      ctx.strokeStyle = color.glow;
+      ctx.lineWidth = aligned ? 14 : 10;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = flicker;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(zone.x, zone.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = color.hex;
+      ctx.lineWidth = aligned ? 5.5 : 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(zone.x, zone.y);
+      ctx.stroke();
+
+      // Vertical filament from zone dial to its target seal
+      ctx.strokeStyle = color.hex;
+      ctx.lineWidth = 3;
+      ctx.setLineDash(aligned ? [] : [8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(zone.x, zone.y);
+      ctx.lineTo(zone.sealX, zone.sealY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  #drawCentralPyrometer(heat, zones) {
+    const { ctx } = this;
+    const { COLORS } = GAME_CONFIG;
+    const cx = GAME_CONFIG.CENTER_X;
+    const cy = GAME_CONFIG.CENTER_Y;
+    const heatRatio = Math.max(0, Math.min(1, heat / GAME_CONFIG.MAX_HEAT));
+    const allAligned = zones.every((z) => z.currentIndex === z.targetIndex);
+
+    // Outer brass/gold ring
+    ctx.save();
+    ctx.fillStyle = '#3a2717';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = allAligned ? COLORS.goldBright : COLORS.goldMid;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Heat arc gauge
+    ctx.strokeStyle = heatRatio > 0.75 ? COLORS.rubric : COLORS.goldBright;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 41, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * heatRatio);
+    ctx.stroke();
+
+    // Center readout
+    ctx.fillStyle = COLORS.parchmentLight;
+    ctx.font = '700 22px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${Math.round(heat)}°`, cx, cy - 4);
+
+    ctx.fillStyle = allAligned ? COLORS.goldBright : 'rgba(246, 235, 209, 0.7)';
+    ctx.font = '600 9px "Cinzel", Georgia, serif';
+    ctx.fillText(allAligned ? 'ALIGNED' : 'PYROMETER', cx, cy + 16);
+    ctx.restore();
+  }
+
+  #drawKilnZones(zones, hoveredZoneIndex) {
+    const { ctx } = this;
+    const { COLORS } = GAME_CONFIG;
+
+    for (const zone of zones) {
+      const targetColor = FILAMENT_COLORS[zone.targetIndex];
+      const currentColor = FILAMENT_COLORS[zone.currentIndex];
+      const aligned = zone.currentIndex === zone.targetIndex;
+      const isHovered = zone.index === hoveredZoneIndex;
+
+      // Target Parchment Seal
+      ctx.save();
+      ctx.fillStyle = targetColor.hex;
+      ctx.beginPath();
+      ctx.arc(zone.sealX, zone.sealY, GAME_CONFIG.SEAL_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = aligned ? COLORS.goldBright : COLORS.goldMid;
+      ctx.lineWidth = aligned ? 4 : 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = COLORS.parchmentLight;
+      ctx.font = '700 10px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TARGET', zone.sealX, zone.sealY - 8);
+      ctx.font = '700 12px "Cinzel", Georgia, serif';
+      ctx.fillText(targetColor.name.toUpperCase(), zone.sealX, zone.sealY + 8);
+      ctx.restore();
+
+      // Interactive Filament Control Dial
+      ctx.save();
+      const radius = isHovered ? GAME_CONFIG.NODE_RADIUS + 4 : GAME_CONFIG.NODE_RADIUS;
+
+      if (isHovered || aligned) {
+        const glow = ctx.createRadialGradient(
+          zone.x,
+          zone.y,
+          radius * 0.4,
+          zone.x,
+          zone.y,
+          radius * 1.45
+        );
+        glow.addColorStop(0, aligned ? 'rgba(244, 210, 122, 0.45)' : currentColor.glow);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(zone.x, zone.y, radius * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = currentColor.hex;
+      ctx.beginPath();
+      ctx.arc(zone.x, zone.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = aligned ? COLORS.goldBright : COLORS.parchmentLight;
+      ctx.lineWidth = aligned ? 4 : 2.5;
+      ctx.stroke();
+
+      // Inner emblem and key hint
+      ctx.fillStyle = COLORS.parchmentLight;
+      ctx.font = '700 11px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(zone.label.toUpperCase(), zone.x, zone.y - 12);
+      ctx.font = '700 13px "Cinzel", Georgia, serif';
+      ctx.fillText(currentColor.name.toUpperCase(), zone.x, zone.y + 4);
+      ctx.font = '600 10px "Cinzel", Georgia, serif';
+      ctx.fillStyle = 'rgba(246, 235, 209, 0.85)';
+      ctx.fillText(`[${zone.key}]`, zone.x, zone.y + 20);
+      ctx.restore();
+    }
   }
 
   #drawParticles(particles) {
@@ -228,62 +367,18 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
-  #drawPlayer(player, heat) {
-    const { ctx } = this;
-    const { COLORS } = GAME_CONFIG;
-    const heatRatio = Math.max(0, Math.min(1, heat / GAME_CONFIG.MAX_HEAT));
-    const glowRadius = player.radius * (2.2 + heatRatio * 1.1);
-
-    // Golden-ember halo
-    const glow = ctx.createRadialGradient(
-      player.x,
-      player.y,
-      player.radius * 0.35,
-      player.x,
-      player.y,
-      glowRadius
-    );
-    glow.addColorStop(0, COLORS.playerGlow);
-    glow.addColorStop(1, 'rgba(224, 141, 46, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, glowRadius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wax-seal core
-    ctx.fillStyle = COLORS.playerCore;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Gilded rim
-    ctx.strokeStyle = COLORS.playerOutline;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Small inner star motif
-    ctx.fillStyle = COLORS.goldBright;
-    ctx.font = '700 13px "Cinzel", Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('✦', player.x, player.y + 0.5);
-  }
-
   #drawGoldenBorders() {
     const { ctx, worldWidth, worldHeight } = this;
     const { COLORS } = GAME_CONFIG;
 
-    // Outer heavy gold leaf border
     ctx.strokeStyle = COLORS.goldDeep;
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, worldWidth - 10, worldHeight - 10);
 
-    // Bright gold inlay
     ctx.strokeStyle = COLORS.goldMid;
     ctx.lineWidth = 4;
     ctx.strokeRect(12, 12, worldWidth - 24, worldHeight - 24);
 
-    // Fine inner rubric & gold hairline
     ctx.strokeStyle = COLORS.rubric;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(20, 20, worldWidth - 40, worldHeight - 40);
@@ -292,7 +387,6 @@ export class Renderer {
     ctx.lineWidth = 1;
     ctx.strokeRect(24, 24, worldWidth - 48, worldHeight - 48);
 
-    // Ornamental corner medallions
     const corners = [
       [24, 24],
       [worldWidth - 24, 24],

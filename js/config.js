@@ -1,6 +1,13 @@
 /**
  * Centralized game configuration and constants.
  */
+export const FILAMENT_COLORS = Object.freeze([
+  { id: 'vermilion', name: 'Vermilion', hex: '#b82924', glow: 'rgba(184, 41, 36, 0.45)' },
+  { id: 'gold', name: 'Gold', hex: '#d99b26', glow: 'rgba(217, 155, 38, 0.48)' },
+  { id: 'lapis', name: 'Lapis', hex: '#1f4f8c', glow: 'rgba(31, 79, 140, 0.45)' },
+  { id: 'verdigris', name: 'Verdigris', hex: '#2a7b5c', glow: 'rgba(42, 123, 92, 0.45)' },
+]);
+
 export const GAME_CONFIG = {
   // Virtual coordinate space (16:9). Renderer scales cleanly to any viewport.
   WORLD_WIDTH: 960,
@@ -9,15 +16,27 @@ export const GAME_CONFIG = {
   // Timing
   MAX_DELTA_TIME: 0.05, // Clamp dt (seconds) to avoid tunneling on tab switch
 
-  // Player defaults
-  PLAYER_RADIUS: 18,
-  PLAYER_SPEED: 300,
-
-  // Pyrometer / heat settings
+  // Kiln zone & pyrometer settings
   MAX_HEAT: 100,
-  HEAT_DECAY_PER_SEC: 4.5,
-  HEAT_PULSE_AMOUNT: 22,
   OVERHEAT_THRESHOLD: 100,
+  HEAT_RISE_PER_MISMATCH: 4.2,
+  HEAT_COOL_WHEN_ALIGNED: 6.5,
+  PULSE_COOL_AMOUNT: 14,
+  SCORE_PER_ALIGNED_ZONE: 3.5,
+  SCORE_ALL_ALIGNED_BONUS: 8,
+  TARGET_SHIFT_MIN: 6.5,
+  TARGET_SHIFT_MAX: 11.5,
+
+  // Layout of the 3 kiln zones in virtual space
+  ZONE_POSITIONS: [
+    { label: 'Zone I', key: '1', x: 210, y: 270, sealX: 210, sealY: 132 },
+    { label: 'Zone II', key: '2', x: 480, y: 405, sealX: 480, sealY: 110 },
+    { label: 'Zone III', key: '3', x: 750, y: 270, sealX: 750, sealY: 132 },
+  ],
+  SEAL_RADIUS: 34,
+  NODE_RADIUS: 42,
+  CENTER_X: 480,
+  CENTER_Y: 268,
 
   // Storage
   HIGH_SCORE_KEY: 'chronicle_pyrometer_high_score',
@@ -36,9 +55,6 @@ export const GAME_CONFIG = {
     goldBright: '#f4d27a',
     goldMid: '#c89b3c',
     goldDeep: '#8c641f',
-    playerCore: '#a82e21',
-    playerGlow: 'rgba(224, 141, 46, 0.42)',
-    playerOutline: '#f4d27a',
     ember: '#d98a2b',
   },
 };
