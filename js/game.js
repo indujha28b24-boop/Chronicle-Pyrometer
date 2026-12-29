@@ -23,8 +23,9 @@ export class GameEngine {
     this.particles = [];
     this.rings = [];
     this.bubbles = [];
-    this.level = 1; // Level 1 = beginner tutorial (single kiln), Level 2 = full kiln
+    this.level = 1; // Level 1 = beginner tutorial (single kiln), Level 2-4 = escalating chambers
     this.tutorialProgress = 0; // 0..100%
+    this.victory = false;
     this.waterLevel = 0; // percentage 0..100
     this.waterSurgeTimer = GAME_CONFIG.WATER_SURGE_INTERVAL;
     this.inkClarity = 100; // percentage 0..100
@@ -40,6 +41,7 @@ export class GameEngine {
   startGame() {
     this.level = 1;
     this.tutorialProgress = 0;
+    this.victory = false;
     this.zones = this.#createZonesForLevel(1);
     this.particles = [];
     this.rings = [];
@@ -112,8 +114,16 @@ export class GameEngine {
   }
 
   triggerGameOver() {
+    this.victory = false;
     this.sound.stopMusic();
     this.sound.playGameOver();
+    this.stateManager.setState(GAME_STATES.GAME_OVER);
+  }
+
+  triggerVictory() {
+    this.victory = true;
+    this.sound.stopMusic();
+    this.sound.playLevelUp();
     this.stateManager.setState(GAME_STATES.GAME_OVER);
   }
 
@@ -423,11 +433,14 @@ export class GameEngine {
       return;
     }
 
-    // Advance Level 2 -> Level 3 at 300 score, Level 3 -> Level 4 (Final Chamber) at 750 score
+    // Advance Level 2 -> Level 3 at 300 score, Level 3 -> Level 4 at 750 score, Victory at 1200 score
     if (this.level === 2 && this.stateManager.score >= 300) {
       this.startLevel3();
     } else if (this.level === 3 && this.stateManager.score >= 750) {
       this.startLevel4();
+    } else if (this.level === 4 && this.stateManager.score >= 1200) {
+      this.triggerVictory();
+      return;
     }
 
     // Automatic water surge every 10 seconds

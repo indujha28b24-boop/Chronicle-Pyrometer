@@ -76,6 +76,15 @@ function bootstrap() {
     btnPause.textContent = isPaused ? 'Resume' : 'Pause';
 
     if (isGameOver) {
+      const titleEl = overlayGameOver.querySelector('.panel__title');
+      const eyebrowEl = overlayGameOver.querySelector('.panel__eyebrow');
+      if (engine.victory) {
+        if (eyebrowEl) eyebrowEl.textContent = 'Grand Manuscript Sealed';
+        if (titleEl) titleEl.textContent = 'Victory!';
+      } else {
+        if (eyebrowEl) eyebrowEl.textContent = 'Run Complete';
+        if (titleEl) titleEl.textContent = 'Game Over';
+      }
       finalScore.textContent = String(snap.score);
       finalBest.textContent = String(snap.bestScore);
       finalTime.textContent = formatTime(snap.elapsedTime);
