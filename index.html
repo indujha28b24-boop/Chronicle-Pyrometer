@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chronicle Pyrometer</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud" aria-label="Game HUD">
+      <div class="hud__group">
+        <div class="hud__item">
+          <span class="hud__label">Score</span>
+          <span class="hud__value" id="hud-score">0</span>
+        </div>
+        <div class="hud__item">
+          <span class="hud__label">Best</span>
+          <span class="hud__value" id="hud-best">0</span>
+        </div>
+        <div class="hud__item">
+          <span class="hud__label">Time</span>
+          <span class="hud__value" id="hud-time">00:00</span>
+        </div>
+      </div>
+
+      <div class="hud__group hud__group--center">
+        <div class="pyrometer" aria-label="Pyrometer Temperature">
+          <span class="hud__label">Heat</span>
+          <div class="pyrometer__track">
+            <div class="pyrometer__fill" id="hud-heat-fill"></div>
+          </div>
+          <span class="hud__value hud__value--sm" id="hud-heat-value">0°</span>
+        </div>
+      </div>
+
+      <div class="hud__group hud__group--right">
+        <button id="btn-pause" class="btn btn--ghost" type="button" disabled>
+          Pause
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="game-canvas" width="960" height="540" aria-label="Game Canvas"></canvas>
+
+      <!-- Start Menu Overlay -->
+      <section class="overlay overlay--visible" id="overlay-menu" aria-label="Main Menu">
+        <div class="panel">
+          <p class="panel__eyebrow">HTML5 Canvas Engine</p>
+          <h1 class="panel__title">Chronicle Pyrometer</h1>
+          <p class="panel__subtitle">
+            Move with <strong>WASD</strong> / <strong>Arrow Keys</strong> or pointer.<br />
+            Press <strong>Space</strong> to pulse heat. Press <strong>P</strong> or <strong>Esc</strong> to pause.
+          </p>
+          <button id="btn-start" class="btn btn--primary" type="button">
+            Start Game
+          </button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section class="overlay" id="overlay-pause" aria-label="Paused">
+        <div class="panel">
+          <h2 class="panel__title panel__title--sm">Paused</h2>
+          <p class="panel__subtitle">Your run is held in place.</p>
+          <div class="panel__actions">
+            <button id="btn-resume" class="btn btn--primary" type="button">
+              Resume
+            </button>
+            <button id="btn-restart-pause" class="btn btn--secondary" type="button">
+              Restart
+            </button>
+            <button id="btn-menu-pause" class="btn btn--ghost" type="button">
+              Main Menu
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section class="overlay" id="overlay-gameover" aria-label="Game Over">
+        <div class="panel">
+          <p class="panel__eyebrow">Run Complete</p>
+          <h2 class="panel__title panel__title--sm">Game Over</h2>
+          <div class="stats">
+            <div class="stats__item">
+              <span class="stats__label">Final Score</span>
+              <span class="stats__value" id="final-score">0</span>
+            </div>
+            <div class="stats__item">
+              <span class="stats__label">Best Score</span>
+              <span class="stats__value" id="final-best">0</span>
+            </div>
+            <div class="stats__item">
+              <span class="stats__label">Survival Time</span>
+              <span class="stats__value" id="final-time">00:00</span>
+            </div>
+          </div>
+          <div class="panel__actions">
+            <button id="btn-restart" class="btn btn--primary" type="button">
+              Play Again
+            </button>
+            <button id="btn-menu" class="btn btn--ghost" type="button">
+              Main Menu
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
